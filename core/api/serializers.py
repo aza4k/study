@@ -1,7 +1,10 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth import get_user_model
-from core.models import Course, Module, Lesson, Quiz, UserProgress, UserCourse, ChatMessage, UserStreak, Certificate
+from core.models import (
+    Course, Module, Lesson, Quiz, UserProgress, UserCourse,
+    ChatSession, ChatMessage, UserStreak, Certificate,
+)
 
 User = get_user_model()
 
@@ -241,7 +244,16 @@ class UserProgressSerializer(serializers.ModelSerializer):
 class ChatMessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ChatMessage
-        fields = ('id', 'message', 'is_user', 'created_at')
+        fields = ('id', 'session', 'message', 'is_user', 'topic', 'created_at')
+
+
+class ChatSessionSerializer(serializers.ModelSerializer):
+    created_course_title = serializers.CharField(source='created_course.title', read_only=True, default=None)
+    message_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = ChatSession
+        fields = ('id', 'title', 'created_course', 'created_course_title', 'message_count', 'created_at', 'updated_at')
 
 
 class CertificateSerializer(serializers.ModelSerializer):

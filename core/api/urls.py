@@ -36,6 +36,8 @@ urlpatterns = [
 
     # Chatbot & Generation
     path('chatbot/', views.ChatbotView.as_view(), name='api_chatbot'),
+    path('chatbot/sessions/', views.ChatbotSessionsView.as_view(), name='api_chatbot_sessions'),
+    path('chatbot/sessions/<int:session_id>/', views.ChatbotSessionDetailView.as_view(), name='api_chatbot_session_detail'),
     path('chatbot/stream/', views.ChatbotStreamView.as_view(), name='api_chatbot_stream'),
     path('chatbot/clear/', views.ClearChatView.as_view(), name='api_clear_chat'),
     path('chatbot/generate-course/', views.GenerateCourseView.as_view(), name='api_generate_course'),

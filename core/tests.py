@@ -731,3 +731,50 @@ class StuDyAPIEconomyAndFeaturesTests(TestCase):
         ids3 = [c['id'] for c in res3.data['courses']]
         self.assertNotIn(public_course_2.id, ids3)
         self.assertEqual(self.client.get(f'/api/v1/courses/{public_course_2.id}/', **self.headers).status_code, 403)
+
+    def test_chat_sessions_isolated_discovery_and_course_linking(self):
+        # Create Session 1 and complete a 2-turn conversation
+        s1 = self.client.post(reverse('api_chatbot_sessions'), {}, format='json', **self.headers)
+        self.assertEqual(s1.status_code, 201)
+        s1_id = s1.data['id']
+
+        with patch('core.api.views.chatbot_response', return_value='Salom! Qaysi soha?'):
+            self.client.post(reverse('api_chatbot'), {'message': 'Salom', 'session_id': s1_id}, format='json', **self.headers)
+
+        # Start Session 2 — prior messages in Session 1 MUST NOT unlock premature TOPIC_CLEAR on Turn 1
+        s2 = self.client.post(reverse('api_chatbot_sessions'), {'title': 'Second chat'}, format='json', **self.headers)
+        self.assertEqual(s2.status_code, 201)
+        s2_id = s2.data['id']
+
+        with patch('core.api.views.chatbot_response', return_value='Qaysi darajadasiz?\nTOPIC_CLEAR: Python'):
+            r1 = self.client.post(
+                reverse('api_chatbot'),
+                {'message': 'Python', 'session_id': s2_id},
+                format='json',
+                **self.headers,
+            )
+        self.assertEqual(r1.status_code, 200)
+        self.assertFalse(r1.data['topic_clear'])
+        self.assertIsNone(r1.data['topic'])
+
+        # Generate a course linked to Session 2 — session title updates and stays listed in sidebar
+        with patch('core.api.views.generate_course_from_ai', return_value=self.course):
+            gen_res = self.client.post(
+                reverse('api_generate_course'),
+                {'topic': 'Python', 'session_id': s2_id},
+                format='json',
+                **self.headers,
+            )
+        self.assertEqual(gen_res.status_code, 200)
+
+        sessions_list = self.client.get(reverse('api_chatbot_sessions'), **self.headers)
+        self.assertEqual(sessions_list.status_code, 200)
+        by_id = {row['id']: row for row in sessions_list.data}
+        self.assertIn(s1_id, by_id)
+        self.assertEqual(by_id[s2_id]['created_course'], self.course.id)
+        self.assertEqual(by_id[s2_id]['title'], self.course.title)
+
+        # Session 1 history remains isolated & intact
+        s1_msgs = self.client.get(f"{reverse('api_chatbot')}?session_id={s1_id}", **self.headers)
+        self.assertEqual(s1_msgs.status_code, 200)
+        self.assertEqual(len(s1_msgs.data), 2)

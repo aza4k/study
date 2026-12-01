@@ -23,7 +23,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 
 from core.models import (
     Course, Module, Lesson, Quiz, UserProgress,
-    UserCourse, ChatMessage, UserStreak, CourseStar,
+    UserCourse, ChatSession, ChatMessage, UserStreak, CourseStar,
     Certificate, DailyActivity, PlayPurchase, PasswordResetCode,
     CourseReport, BlockedAuthor,
 )
@@ -31,8 +31,8 @@ from core.billing import sync_user_subscription_status
 from core.api.serializers import (
     CaseInsensitiveTokenObtainPairSerializer,
     UserSerializer, CourseSerializer, CourseListSerializer,
-    LessonSerializer, ChatMessageSerializer, UserStreakSerializer,
-    CertificateSerializer
+    LessonSerializer, ChatSessionSerializer, ChatMessageSerializer,
+    UserStreakSerializer, CertificateSerializer,
 )
 from core.services import (
     ECONOMY_CONFIG,
@@ -574,14 +574,95 @@ def _extract_topic_if_ready(reply_text: str, chat_history) -> tuple[str, bool, s
     return cleaned, topic_clear, topic
 
 
+def _get_or_create_active_session(user, session_id=None):
+    """Resolves a requested ChatSession or groups legacy orphan messages cleanly."""
+    orphans = ChatMessage.objects.filter(user=user, session__isnull=True)
+    if orphans.exists():
+        first_msg = orphans.order_by('created_at').first()
+        legacy = ChatSession.objects.create(
+            user=user,
+            title=(first_msg.message[:60] if first_msg else 'Previous Chat'),
+        )
+        orphans.update(session=legacy)
+
+    if session_id:
+        try:
+            sess = ChatSession.objects.filter(user=user, id=int(session_id)).first()
+            if sess:
+                return sess
+        except (TypeError, ValueError):
+            pass
+
+    latest = ChatSession.objects.filter(user=user).first()
+    if latest:
+        return latest
+    return ChatSession.objects.create(user=user, title='New Chat')
+
+
+def _sync_session_title(session: ChatSession, user_message: str):
+    if not session.title or session.title == 'New Chat':
+        session.title = (user_message or 'New Chat').strip()[:60] or 'New Chat'
+        session.save(update_fields=['title', 'updated_at'])
+    else:
+        session.save(update_fields=['updated_at'])
+
+
 # --- Chatbot & Generation ---
+class ChatbotSessionsView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        _get_or_create_active_session(request.user)
+        sessions = (
+            ChatSession.objects.filter(user=request.user)
+            .annotate(message_count=Count('messages'))
+            .select_related('created_course')
+            .order_by('-updated_at', '-id')
+        )
+        return Response(ChatSessionSerializer(sessions, many=True).data)
+
+    def post(self, request):
+        user = request.user
+        latest = ChatSession.objects.filter(user=user).annotate(message_count=Count('messages')).first()
+        if latest and latest.message_count == 0 and not latest.created_course_id:
+            return Response(ChatSessionSerializer(latest).data)
+
+        title = str(request.data.get('title') or 'New Chat').strip()[:160] or 'New Chat'
+        session = ChatSession.objects.create(user=user, title=title)
+        data = {
+            'id': session.id,
+            'title': session.title,
+            'created_course': None,
+            'created_course_title': None,
+            'message_count': 0,
+            'created_at': session.created_at,
+            'updated_at': session.updated_at,
+        }
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class ChatbotSessionDetailView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, session_id):
+        session = ChatSession.objects.filter(user=request.user, id=session_id).first()
+        if not session:
+            return Response({'error': 'Chat session not found'}, status=status.HTTP_404_NOT_FOUND)
+        session.delete()
+        next_session = _get_or_create_active_session(request.user)
+        return Response({'success': True, 'active_session_id': next_session.id})
+
+
 class ChatbotView(views.APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        messages = ChatMessage.objects.filter(user=request.user)
+        session = _get_or_create_active_session(request.user, request.query_params.get('session_id'))
+        messages = ChatMessage.objects.filter(user=request.user, session=session).order_by('created_at')
         serializer = ChatMessageSerializer(messages, many=True)
-        return Response(serializer.data)
+        resp = Response(serializer.data)
+        resp['X-Chat-Session-Id'] = str(session.id)
+        return resp
 
     def post(self, request):
         user = request.user
@@ -606,13 +687,16 @@ class ChatbotView(views.APIView):
         if not user_message:
             return Response({'error': 'Message required'}, status=status.HTTP_400_BAD_REQUEST)
 
-        ChatMessage.objects.create(user=user, message=user_message, is_user=True)
-        chat_history = ChatMessage.objects.filter(user=user).order_by('created_at')
+        session = _get_or_create_active_session(user, request.data.get('session_id'))
+        _sync_session_title(session, user_message)
+
+        ChatMessage.objects.create(user=user, session=session, message=user_message, is_user=True)
+        chat_history = ChatMessage.objects.filter(user=user, session=session).order_by('created_at')
 
         bot_reply = chatbot_response(user_message, chat_history, user.preferred_language, user=user)
         bot_reply, topic_clear, topic = _extract_topic_if_ready(bot_reply, chat_history)
 
-        ChatMessage.objects.create(user=user, message=bot_reply, is_user=False)
+        ChatMessage.objects.create(user=user, session=session, message=bot_reply, topic=topic, is_user=False)
 
         user.energy = Decimal(str(user.energy)) - chat_cost
         user.save(update_fields=['energy'])
@@ -620,6 +704,8 @@ class ChatbotView(views.APIView):
         activity.save(update_fields=['chats_sent'])
 
         return Response({
+            'session_id': session.id,
+            'session_title': session.title,
             'bot_message': bot_reply,
             'topic_clear': topic_clear,
             'topic': topic,
@@ -665,8 +751,11 @@ class ChatbotStreamView(views.APIView):
         if not user_message:
             return Response({'error': 'Message required'}, status=status.HTTP_400_BAD_REQUEST)
 
-        ChatMessage.objects.create(user=user, message=user_message, is_user=True)
-        chat_history = ChatMessage.objects.filter(user=user).order_by('created_at')
+        session = _get_or_create_active_session(user, request.data.get('session_id'))
+        _sync_session_title(session, user_message)
+
+        ChatMessage.objects.create(user=user, session=session, message=user_message, is_user=True)
+        chat_history = ChatMessage.objects.filter(user=user, session=session).order_by('created_at')
 
         def event_stream():
             collected = []
@@ -678,12 +767,12 @@ class ChatbotStreamView(views.APIView):
             full_reply, topic_clear, topic = _extract_topic_if_ready(full_reply, chat_history)
 
             if full_reply and full_reply not in ("Xatolik yuz berdi.", "AI service is unavailable."):
-                ChatMessage.objects.create(user=user, message=full_reply, is_user=False)
+                ChatMessage.objects.create(user=user, session=session, message=full_reply, topic=topic, is_user=False)
                 user.energy = Decimal(str(user.energy)) - chat_cost
                 user.save(update_fields=['energy'])
                 activity.chats_sent += 1
                 activity.save(update_fields=['chats_sent'])
-            yield f"data: {json.dumps({'done': True, 'topic_clear': topic_clear, 'topic': topic, 'current_energy': str(user.energy)})}\n\n"
+            yield f"data: {json.dumps({'done': True, 'session_id': session.id, 'session_title': session.title, 'topic_clear': topic_clear, 'topic': topic, 'current_energy': str(user.energy)})}\n\n"
 
         response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
         response['Cache-Control'] = 'no-cache'
@@ -718,6 +807,16 @@ class GenerateCourseView(views.APIView):
             course = generate_course_from_ai(
                 topic, user.preferred_language, user, difficulty=difficulty, is_public=is_public
             )
+            session_id = request.data.get('session_id')
+            if session_id:
+                try:
+                    sess = ChatSession.objects.filter(user=user, id=int(session_id)).first()
+                    if sess:
+                        sess.created_course = course
+                        sess.title = course.title[:160]
+                        sess.save(update_fields=['created_course', 'title', 'updated_at'])
+                except (TypeError, ValueError):
+                    pass
             cache.delete(f"courses_list_v2_{user.id}")
             return Response({
                 'success': True,
@@ -774,7 +873,11 @@ class ClearChatView(views.APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        ChatMessage.objects.filter(user=request.user).delete()
+        session_id = request.data.get('session_id')
+        if session_id:
+            ChatMessage.objects.filter(user=request.user, session_id=session_id).delete()
+        else:
+            ChatMessage.objects.filter(user=request.user).delete()
         return Response({'success': True})
 
 

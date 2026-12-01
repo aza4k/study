@@ -139,11 +139,32 @@ class UserCourse(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.course.title}"
 
+class ChatSession(models.Model):
+    """Groups AI Tutor messages into distinct conversations shown in a sidebar history."""
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='chat_sessions')
+    title = models.CharField(max_length=160, default='New Chat')
+    created_course = models.ForeignKey(
+        Course, on_delete=models.SET_NULL, null=True, blank=True, related_name='chat_sessions'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at', '-id']
+
+    def __str__(self):
+        return f"{self.user.username} - {self.title}"
+
+
 class ChatMessage(models.Model):
     """Store chat history for users"""
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='chat_messages')
+    session = models.ForeignKey(
+        ChatSession, on_delete=models.CASCADE, null=True, blank=True, related_name='messages'
+    )
     message = models.TextField()
     is_user = models.BooleanField(default=True)  # True if from user, False if from bot
+    topic = models.CharField(max_length=200, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

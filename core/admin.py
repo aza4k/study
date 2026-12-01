@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import (
     CustomUser, Course, Module, Lesson, Quiz, UserProgress,
-    UserCourse, ChatMessage, DailyActivity, CourseReport, BlockedAuthor,
+    UserCourse, ChatSession, ChatMessage, DailyActivity, CourseReport, BlockedAuthor,
 )
 
 @admin.register(CustomUser)
@@ -78,3 +78,9 @@ class CourseReportAdmin(admin.ModelAdmin):
 class BlockedAuthorAdmin(admin.ModelAdmin):
     list_display = ['user', 'blocked_user', 'created_at']
     search_fields = ['user__username', 'blocked_user__username']
+
+
+@admin.register(ChatSession)
+class ChatSessionAdmin(admin.ModelAdmin):
+    list_display = ['title', 'user', 'created_course', 'updated_at']
+    search_fields = ['title', 'user__username']
