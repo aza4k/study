@@ -47,24 +47,24 @@
                 </div>
             </a>
 
-            <nav class="flex flex-wrap items-center gap-2 text-sm font-bold">
-                <a href="{% url 'privacy_policy' %}?lang={{ page_lang }}" class="px-3 py-1.5 rounded-lg hover:bg-[#FFCF0D]/30 {% if active_tab == 'privacy' %}bg-[#FFCF0D] border-2 border-[#111827]{% endif %}">
+            <nav class="flex sm:flex-wrap items-center gap-2 text-sm font-bold w-full sm:w-auto overflow-x-auto whitespace-nowrap" style="scrollbar-width: none">
+                <a href="{% url 'privacy_policy' %}?lang={{ page_lang }}" class="px-3 py-2.5 sm:py-1.5 rounded-lg hover:bg-[#FFCF0D]/30 {% if active_tab == 'privacy' %}bg-[#FFCF0D] border-2 border-[#111827]{% endif %}">
                     {% if page_lang == 'uz' %}Maxfiylik{% elif page_lang == 'ru' %}Конфиденциальность{% else %}Privacy{% endif %}
                 </a>
-                <a href="{% url 'delete_account_web' %}?lang={{ page_lang }}" class="px-3 py-1.5 rounded-lg hover:bg-[#FFCF0D]/30 {% if active_tab == 'delete' %}bg-[#EF4444] text-white border-2 border-[#111827]{% endif %}">
+                <a href="{% url 'delete_account_web' %}?lang={{ page_lang }}" class="px-3 py-2.5 sm:py-1.5 rounded-lg hover:bg-[#FFCF0D]/30 {% if active_tab == 'delete' %}bg-[#EF4444] text-white border-2 border-[#111827]{% endif %}">
                     {% if page_lang == 'uz' %}Akkauntni o'chirish{% elif page_lang == 'ru' %}Удалить аккаунт{% else %}Delete Account{% endif %}
                 </a>
-                <a href="{% url 'terms_of_use' %}?lang={{ page_lang }}" class="px-3 py-1.5 rounded-lg hover:bg-[#FFCF0D]/30 {% if active_tab == 'terms' %}bg-[#4DB8FF] border-2 border-[#111827]{% endif %}">
+                <a href="{% url 'terms_of_use' %}?lang={{ page_lang }}" class="px-3 py-2.5 sm:py-1.5 rounded-lg hover:bg-[#FFCF0D]/30 {% if active_tab == 'terms' %}bg-[#4DB8FF] border-2 border-[#111827]{% endif %}">
                     {% if page_lang == 'uz' %}Shartlar{% elif page_lang == 'ru' %}Условия{% else %}Terms{% endif %}
                 </a>
-                <a href="{% url 'support_page' %}?lang={{ page_lang }}" class="px-3 py-1.5 rounded-lg hover:bg-[#FFCF0D]/30 {% if active_tab == 'support' %}bg-[#22C55E] text-white border-2 border-[#111827]{% endif %}">
+                <a href="{% url 'support_page' %}?lang={{ page_lang }}" class="px-3 py-2.5 sm:py-1.5 rounded-lg hover:bg-[#FFCF0D]/30 {% if active_tab == 'support' %}bg-[#22C55E] text-white border-2 border-[#111827]{% endif %}">
                     {% if page_lang == 'uz' %}Yordam{% elif page_lang == 'ru' %}Поддержка{% else %}Support{% endif %}
                 </a>
 
-                <div class="flex items-center border-2 border-[#111827] rounded-xl overflow-hidden ml-1 bg-[#FBF8F3]">
-                    <a href="?lang=en" class="px-2.5 py-1 text-xs font-black {% if page_lang == 'en' %}bg-[#111827] text-white{% else %}text-[#111827] hover:bg-gray-200{% endif %}">EN</a>
-                    <a href="?lang=uz" class="px-2.5 py-1 text-xs font-black {% if page_lang == 'uz' %}bg-[#111827] text-white{% else %}text-[#111827] hover:bg-gray-200{% endif %}">O'Z</a>
-                    <a href="?lang=ru" class="px-2.5 py-1 text-xs font-black {% if page_lang == 'ru' %}bg-[#111827] text-white{% else %}text-[#111827] hover:bg-gray-200{% endif %}">RU</a>
+                <div class="flex items-center border-2 border-[#111827] rounded-xl overflow-hidden shrink-0 ml-1 bg-[#FBF8F3]">
+                    <a href="?lang=en" class="px-3.5 sm:px-2.5 py-2.5 sm:py-1 text-xs font-black {% if page_lang == 'en' %}bg-[#111827] text-white{% else %}text-[#111827] hover:bg-gray-200{% endif %}">EN</a>
+                    <a href="?lang=uz" class="px-3.5 sm:px-2.5 py-2.5 sm:py-1 text-xs font-black {% if page_lang == 'uz' %}bg-[#111827] text-white{% else %}text-[#111827] hover:bg-gray-200{% endif %}">O'Z</a>
+                    <a href="?lang=ru" class="px-3.5 sm:px-2.5 py-2.5 sm:py-1 text-xs font-black {% if page_lang == 'ru' %}bg-[#111827] text-white{% else %}text-[#111827] hover:bg-gray-200{% endif %}">RU</a>
                 </div>
             </nav>
         </div>

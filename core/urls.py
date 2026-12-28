@@ -21,6 +21,8 @@ urlpatterns = [
 
     # AI Chat & Generators
     path('chatbot/', views.ChatbotView.as_view(), name='chatbot'),
+    path('chatbot/new/', views.new_chat_session, name='new_chat_session'),
+    path('chatbot/send/', views.stream_message, name='stream_message'),
     path('send-message/', views.send_message, name='send_message'),
     path('clear-chat/', views.clear_chat_history, name='clear_chat_history'),
     path('generate-course/', views.generate_course_view, name='generate_course'),

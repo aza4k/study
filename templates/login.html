@@ -16,18 +16,18 @@
 
         {% if form.errors %}
         <div class="neo-card-sm p-3.5 bg-[#F43F5E] text-white text-sm font-extrabold">
-            Username / Password error.
+            {{ t.auth_error }}
         </div>
         {% endif %}
 
         <form method="post" class="space-y-4">
             {% csrf_token %}
             <div>
-                <label class="block text-sm font-black mb-1.5">Username</label>
+                <label class="block text-sm font-black mb-1.5">{{ t.f_user }}</label>
                 {{ form.username }}
             </div>
             <div>
-                <label class="block text-sm font-black mb-1.5">Password</label>
+                <label class="block text-sm font-black mb-1.5">{{ t.f_pass }}</label>
                 {{ form.password }}
             </div>
             <button type="submit" class="neo-btn w-full py-3.5 bg-[#FACC15] text-[#111827] text-base uppercase">
@@ -36,7 +36,7 @@
         </form>
 
         <div class="border-t-2 border-dashed border-[var(--border-ink)] pt-4 text-center text-sm font-bold">
-            <a href="{% url 'register' %}" class="text-[#0EA5E9] font-black underline">{{ t.auth_reg_title }}</a>
+            <a href="{% url 'register' %}" class="inline-block py-3 text-[#0EA5E9] font-black underline">{{ t.auth_reg_title }}</a>
         </div>
     </div>
 </div>

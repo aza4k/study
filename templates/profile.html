@@ -5,9 +5,9 @@
 
 {% block content %}
 <div class="max-w-4xl mx-auto space-y-6">
-    <div class="neo-card neo-reveal p-6 sm:p-8 bg-[#FACC15] text-[#111827] flex flex-col sm:flex-row items-center justify-between gap-6">
+    <div class="neo-card neo-reveal p-6 sm:p-8 bg-[#FACC15] text-[#111827] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
         <div class="flex items-center gap-4">
-            <div class="w-20 h-20 rounded-full bg-[#F43F5E] text-white border-[3px] border-[#111827] flex items-center justify-center text-3xl font-black shadow-[4px_4px_0px_#111827]">
+            <div class="w-16 h-16 md:w-20 md:h-20 shrink-0 rounded-full bg-[#F43F5E] text-white border-[3px] border-[#111827] flex items-center justify-center text-3xl font-black shadow-[4px_4px_0px_#111827]">
                 {{ user.first_name|default:user.username|slice:":1"|upper }}
             </div>
             <div>
@@ -22,17 +22,23 @@
         <div class="grid grid-cols-3 gap-3 w-full sm:w-auto">
             <div class="neo-card-sm p-3 bg-white text-center">
                 <div class="text-lg font-black">{{ total_xp }}</div>
-                <div class="text-[10px] font-black uppercase text-gray-500">XP</div>
+                <div class="text-[11px] font-bold text-gray-600">XP</div>
             </div>
             <div class="neo-card-sm p-3 bg-white text-center">
                 <div class="text-lg font-black">{{ streak.current_streak }}</div>
-                <div class="text-[10px] font-black uppercase text-gray-500">{{ t.dash_streak }}</div>
+                <div class="text-[11px] font-bold text-gray-600">{{ t.dash_streak }}</div>
             </div>
             <div class="neo-card-sm p-3 bg-white text-center">
                 <div class="text-lg font-black">{{ courses_count }}</div>
-                <div class="text-[10px] font-black uppercase text-gray-500">{{ t.footer_my_courses }}</div>
+                <div class="text-[11px] font-bold text-gray-600">{{ t.footer_my_courses }}</div>
             </div>
         </div>
+    </div>
+
+    <div class="md:hidden grid grid-cols-3 gap-2.5">
+        <a href="{% url 'blitz_web' %}" class="neo-card-sm p-3 flex flex-col items-center gap-1.5 text-center text-xs font-bold"><i class="fa-solid fa-bolt w-9 h-9 rounded-xl bg-[#34D399] text-[#111827] !grid place-items-center"></i>{{ t.nav_blitz }}</a>
+        <a href="{% url 'store_web' %}" class="neo-card-sm p-3 flex flex-col items-center gap-1.5 text-center text-xs font-bold"><i class="fa-solid fa-store w-9 h-9 rounded-xl bg-[#38BDF8] text-[#111827] !grid place-items-center"></i>{{ t.nav_store }}</a>
+        <a href="{% url 'support_page' %}" class="neo-card-sm p-3 flex flex-col items-center gap-1.5 text-center text-xs font-bold"><i class="fa-solid fa-headset w-9 h-9 rounded-xl bg-[#FB923C] text-[#111827] !grid place-items-center"></i>{{ t.nav_support }}</a>
     </div>
 
     <div class="grid md:grid-cols-2 gap-6">
@@ -50,10 +56,10 @@
             </div>
 
             <button type="button" onclick="redeemXp()" class="neo-btn w-full py-3 bg-[#FACC15] text-[#111827] text-sm">
-                {{ xp_redeem_cost }} XP &rarr; +{{ xp_redeem_reward }}⚡
+                {{ xp_redeem_cost }} XP &rarr; +{{ xp_redeem_reward }}<i class="fa-solid fa-bolt"></i>
             </button>
 
-            <a href="{% url 'store_web' %}" class="neo-btn block w-full py-3 bg-[#34D399] text-[#111827] text-center text-sm">
+            <a href="{% url 'store_web' %}" class="neo-btn hidden md:block w-full py-3 bg-[#34D399] text-[#111827] text-center text-sm">
                 <i class="fa-solid fa-store mr-1.5"></i> {{ t.store_title }}
             </a>
         </div>
@@ -63,8 +69,8 @@
             <form method="post" class="space-y-3">
                 {% csrf_token %}
                 <div class="grid grid-cols-2 gap-3">
-                    <input type="text" name="first_name" value="{{ user.first_name }}" placeholder="First Name" class="neo-input text-sm">
-                    <input type="text" name="last_name" value="{{ user.last_name }}" placeholder="Last Name" class="neo-input text-sm">
+                    <input type="text" name="first_name" value="{{ user.first_name }}" placeholder="{{ t.f_first }}" aria-label="{{ t.f_first }}" class="neo-input text-sm">
+                    <input type="text" name="last_name" value="{{ user.last_name }}" placeholder="{{ t.f_last }}" aria-label="{{ t.f_last }}" class="neo-input text-sm">
                 </div>
                 <input type="email" name="email" value="{{ user.email }}" placeholder="Email" class="neo-input text-sm">
                 <select name="preferred_language" class="neo-input text-sm">
@@ -96,15 +102,15 @@
             {% endfor %}
         </div>
         {% else %}
-        <p class="text-sm font-semibold text-[var(--text-sub)]">—</p>
+        <p class="text-sm font-medium text-[var(--text-sub)]">{{ t.prof_no_certs }}</p>
         {% endif %}
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-        <a href="{% url 'logout' %}" class="neo-btn px-6 py-3 bg-[#F43F5E] text-white text-sm">
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2">
+        <a href="{% url 'logout' %}" class="neo-btn w-full sm:w-auto px-6 py-3 bg-[var(--bg-card)] text-sm">
             <i class="fa-solid fa-right-from-bracket mr-1.5"></i> {{ t.prof_logout }}
         </a>
-        <a href="{% url 'delete_account_web' %}" class="text-xs font-black text-[#F43F5E] underline">
+        <a href="{% url 'delete_account_web' %}" class="py-3 text-sm font-medium text-[#E11D48] underline">
             {{ t.prof_delete }}
         </a>
     </div>

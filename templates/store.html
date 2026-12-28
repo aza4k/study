@@ -35,7 +35,7 @@
     <!-- Annual Toggle -->
     <div class="neo-card-sm neo-reveal p-4 flex items-center justify-between gap-3">
         <span class="font-black text-sm">{{ t.store_annual }}</span>
-        <button type="button" id="annual-toggle-btn" onclick="toggleBillingPeriod()" class="neo-btn px-4 py-2 bg-[var(--bg-soft)] text-xs">
+        <button type="button" id="annual-toggle-btn" onclick="toggleBillingPeriod()" class="neo-btn shrink-0 whitespace-nowrap px-4 py-2 bg-[var(--bg-soft)] text-xs">
             <span id="annual-toggle-label">OFF (Oylik)</span>
         </button>
     </div>
@@ -94,18 +94,18 @@
     <!-- Energy Packs -->
     <div class="space-y-3 neo-reveal">
         <h2 class="text-xl font-black">{{ t.store_packs }}</h2>
-        <div class="grid grid-cols-3 gap-3 sm:gap-4">
-            <button type="button" onclick="openActivateModal('+50 Energiya ($0.99)')" class="neo-btn p-4 bg-[#34D399] text-[#111827] flex flex-col items-center gap-2">
+        <div class="grid sm:grid-cols-3 gap-3 sm:gap-4">
+            <button type="button" onclick="openActivateModal('+50 Energiya ($0.99)')" class="neo-btn p-4 bg-[#34D399] text-[#111827] flex sm:flex-col items-center justify-between sm:justify-center gap-2">
                 <div class="text-xl sm:text-2xl font-black flex items-center gap-1">+50 <img src="{% static 'images/icon_energy.png' %}" class="w-5 h-5" alt=""></div>
-                <span class="px-2.5 py-1 bg-white border-2 border-[#111827] rounded-lg text-[11px] font-black">$0.99 / ~12.5k</span>
+                <span class="px-2.5 py-1 bg-white border-2 border-[#111827] rounded-lg text-sm sm:text-[11px] font-black">$0.99 / ~12.5k</span>
             </button>
-            <button type="button" onclick="openActivateModal('+180 Energiya ($2.49)')" class="neo-btn p-4 bg-[#FACC15] text-[#111827] flex flex-col items-center gap-2">
+            <button type="button" onclick="openActivateModal('+180 Energiya ($2.49)')" class="neo-btn p-4 bg-[#FACC15] text-[#111827] flex sm:flex-col items-center justify-between sm:justify-center gap-2">
                 <div class="text-xl sm:text-2xl font-black flex items-center gap-1">+180 <img src="{% static 'images/icon_energy.png' %}" class="w-5 h-5" alt=""></div>
-                <span class="px-2.5 py-1 bg-white border-2 border-[#111827] rounded-lg text-[11px] font-black">$2.49 / ~31k</span>
+                <span class="px-2.5 py-1 bg-white border-2 border-[#111827] rounded-lg text-sm sm:text-[11px] font-black">$2.49 / ~31k</span>
             </button>
-            <button type="button" onclick="openActivateModal('+500 Energiya ($4.99)')" class="neo-btn p-4 bg-[#38BDF8] text-[#111827] flex flex-col items-center gap-2">
+            <button type="button" onclick="openActivateModal('+500 Energiya ($4.99)')" class="neo-btn p-4 bg-[#38BDF8] text-[#111827] flex sm:flex-col items-center justify-between sm:justify-center gap-2">
                 <div class="text-xl sm:text-2xl font-black flex items-center gap-1">+500 <img src="{% static 'images/icon_energy.png' %}" class="w-5 h-5" alt=""></div>
-                <span class="px-2.5 py-1 bg-white border-2 border-[#111827] rounded-lg text-[11px] font-black">$4.99 / ~62k</span>
+                <span class="px-2.5 py-1 bg-white border-2 border-[#111827] rounded-lg text-sm sm:text-[11px] font-black">$4.99 / ~62k</span>
             </button>
         </div>
     </div>
@@ -124,13 +124,13 @@
             <span class="px-3 py-1.5 bg-[#34D399] text-[#111827] border-2 border-[#111827] rounded-xl font-black text-sm">+{{ xp_redeem_reward }} ⚡</span>
         </div>
         <button type="button" onclick="redeemStoreXp()" class="neo-btn w-full py-3 bg-[#34D399] text-[#111827] text-sm">
-            {{ xp_redeem_cost }} XP &rarr; +{{ xp_redeem_reward }}⚡ ALMASHTIRISH
+            {{ xp_redeem_cost }} XP &rarr; +{{ xp_redeem_reward }}<i class="fa-solid fa-bolt"></i>
         </button>
     </div>
 </div>
 
 <!-- Activation Modal -->
-<div id="activate-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+<div id="activate-modal" class="hidden fixed inset-0 z-[80] bg-black/60 flex items-center justify-center p-4">
     <div class="neo-card max-w-md w-full p-6 space-y-4">
         <div class="flex items-center justify-between">
             <h3 id="modal-plan-title" class="text-xl font-black">StudyAi</h3>
@@ -153,7 +153,7 @@ let isAnnual = false;
 function toggleBillingPeriod() {
     isAnnual = !isAnnual;
     document.getElementById('annual-toggle-label').innerText = isAnnual ? 'ON (-30% Yillik)' : 'OFF (Oylik)';
-    document.getElementById('annual-toggle-btn').className = `neo-btn px-4 py-2 text-xs ${isAnnual ? 'bg-[#34D399] text-[#111827]' : 'bg-[var(--bg-soft)]'}`;
+    document.getElementById('annual-toggle-btn').className = `neo-btn shrink-0 whitespace-nowrap px-4 py-2 text-xs ${isAnnual ? 'bg-[#34D399] text-[#111827]' : 'bg-[var(--bg-soft)]'}`;
     document.getElementById('pro-price').innerText = isAnnual ? '$2.79 / oy' : '$3.99 / oy';
     document.getElementById('pro-subprice').innerText = isAnnual ? "~35,000 so'm/oy" : "~49,000 so'm/oy";
     document.getElementById('ultra-price').innerText = isAnnual ? '$6.99 / oy' : '$9.99 / oy';

@@ -13,7 +13,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, Sum, Value
 from django.db.models.functions import Coalesce
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone, translation
 from django.utils.decorators import method_decorator
@@ -22,12 +22,20 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView, TemplateView
 
-from core.api.views import _build_daily_quests, _get_total_xp
+from core.api.views import (
+    _build_daily_quests,
+    _extract_topic_if_ready,
+    _get_or_create_active_session,
+    _get_total_xp,
+    _sync_session_title,
+)
 from .certificate import generate_certificate
 from .forms import CustomAuthenticationForm, CustomUserCreationForm
+from .i18n_web import WEB_STRINGS, resolve_web_language
 from .models import (
     Certificate,
     ChatMessage,
+    ChatSession,
     Course,
     CourseStar,
     CustomUser,
@@ -43,6 +51,7 @@ from .services import (
     _schedule_single_lesson_prewarm,
     ask_lesson_tutor,
     chatbot_response,
+    chatbot_response_stream,
     evaluate_practice_submission,
     extract_text_from_pdf,
     generate_course_from_ai,
@@ -146,7 +155,20 @@ class ChatbotView(LoginRequiredMixin, TemplateView):
         user = self.request.user
         today = timezone.localdate()
         activity, _ = DailyActivity.objects.get_or_create(user=user, date=today)
-        context['chat_messages'] = ChatMessage.objects.filter(user=user).order_by('created_at')
+        session = _get_or_create_active_session(user, self.request.GET.get('session'))
+        history = list(ChatMessage.objects.filter(user=user, session=session).order_by('created_at'))
+        context['active_session'] = session
+        strings = WEB_STRINGS[resolve_web_language(self.request)]
+        context['starters'] = [strings[f'chat_start_{n}'] for n in (1, 2, 3)]
+        context['chat_sessions'] = (
+            ChatSession.objects.filter(user=user).order_by('-updated_at', '-id')[:30]
+        )
+        context['chat_messages'] = history
+        # Restore the "create course" offer after a page reload.
+        last = history[-1] if history else None
+        context['pending_topic'] = (
+            last.topic if last and not last.is_user and not session.created_course_id else ''
+        ) or ''
         context['user_xp'] = get_user_xp(user)
         context['chat_cost'] = int(ECONOMY_CONFIG['chat_cost'])
         context['free_daily_limit'] = ECONOMY_CONFIG['free_daily_chat_limit']
@@ -154,57 +176,144 @@ class ChatbotView(LoginRequiredMixin, TemplateView):
         return context
 
 
+def _link_course_to_session(user_id, session_id, course_id):
+    """Marks a conversation as turned into a course, mirroring the mobile API."""
+    course = Course.objects.filter(id=course_id).first()
+    if not course or not str(session_id).isdigit():
+        return
+    session = ChatSession.objects.filter(user_id=user_id, id=int(session_id)).first()
+    if session:
+        session.created_course = course
+        session.title = course.title[:160]
+        session.save(update_fields=['created_course', 'title', 'updated_at'])
+
+
 @login_required
 @require_POST
-def send_message(request):
-    """Handle AI Tutor chat messages with the same economy rules as the mobile app."""
+def new_chat_session(request):
+    latest = ChatSession.objects.filter(user=request.user).first()
+    if not latest or latest.created_course_id or latest.messages.exists():
+        latest = ChatSession.objects.create(user=request.user, title='New Chat')
+    else:
+        latest.save(update_fields=['updated_at'])
+    return redirect(f"/chatbot/?session={latest.id}")
+
+
+TOPIC_MARKER = 'TOPIC_CLEAR:'
+STREAM_ERRORS = ("Xatolik yuz berdi.", "AI service is unavailable.")
+
+
+def _visible_reply(text):
+    """Text safe to show mid-stream: hides the TOPIC_CLEAR marker, even when half received."""
+    cut = text.find(TOPIC_MARKER)
+    if cut != -1:
+        return text[:cut].rstrip()
+    for size in range(min(len(TOPIC_MARKER) - 1, len(text)), 0, -1):
+        if text.endswith(TOPIC_MARKER[:size]):
+            return text[:-size]
+    return text
+
+
+def _start_chat_turn(request):
+    """Validates limits and stores the user's message. Returns (turn, error_response)."""
     user = request.user
-    today = timezone.localdate()
-    activity, _ = DailyActivity.objects.get_or_create(user=user, date=today)
+    activity, _ = DailyActivity.objects.get_or_create(user=user, date=timezone.localdate())
 
     if user.subscription_type == 'free' and activity.chats_sent >= ECONOMY_CONFIG['free_daily_chat_limit']:
-        return JsonResponse(
+        return None, JsonResponse(
             {'error': f"Kunlik limit ({ECONOMY_CONFIG['free_daily_chat_limit']} ta xabar) tugadi. PRO tarifiga o'ting!"},
             status=400,
         )
 
     chat_cost = ECONOMY_CONFIG['chat_cost']
     if Decimal(str(user.energy)) < chat_cost:
-        return JsonResponse(
+        return None, JsonResponse(
             {'error': f"Energiya yetarli emas! Xabar narxi {int(chat_cost)}⚡."},
             status=400,
         )
 
     user_message = request.POST.get('message', '').strip()
     if not user_message:
-        return JsonResponse({'error': "Xabar bo'sh bo'lishi mumkin emas."}, status=400)
+        return None, JsonResponse({'error': "Xabar bo'sh bo'lishi mumkin emas."}, status=400)
 
-    ChatMessage.objects.create(user=user, message=user_message, is_user=True)
-    chat_history = ChatMessage.objects.filter(user=user).order_by('created_at')
+    session = _get_or_create_active_session(user, request.POST.get('session_id'))
+    _sync_session_title(session, user_message)
+    sent = ChatMessage.objects.create(user=user, session=session, message=user_message, is_user=True)
+    history = ChatMessage.objects.filter(user=user, session=session).order_by('created_at')
+    return {
+        'user': user, 'activity': activity, 'session': session,
+        'text': user_message, 'sent': sent, 'history': history,
+    }, None
 
-    bot_reply = chatbot_response(user_message, chat_history, user.preferred_language, user=user)
 
-    topic_clear = False
-    topic = None
-    if 'TOPIC_CLEAR:' in bot_reply:
-        topic_clear = True
-        match = re.search(r'TOPIC_CLEAR:\s*(.+)', bot_reply)
-        if match:
-            topic = match.group(1).strip()
-            bot_reply = re.sub(r'TOPIC_CLEAR:.+', '', bot_reply).strip()
-
-    ChatMessage.objects.create(user=user, message=bot_reply, is_user=False)
-    user.energy = Decimal(str(user.energy)) - chat_cost
-    user.save(update_fields=['energy'])
-    activity.chats_sent += 1
-    activity.save(update_fields=['chats_sent'])
-
-    return JsonResponse({
-        'bot_message': bot_reply,
+def _finish_chat_turn(turn, raw_reply):
+    """Stores the AI reply, charges one message, and returns the payload for the page."""
+    user, session = turn['user'], turn['session']
+    reply, topic_clear, topic = _extract_topic_if_ready(raw_reply, turn['history'])
+    ChatMessage.objects.create(user=user, session=session, message=reply, topic=topic, is_user=False)
+    CustomUser.objects.filter(pk=user.pk).update(energy=F('energy') - ECONOMY_CONFIG['chat_cost'])
+    DailyActivity.objects.filter(pk=turn['activity'].pk).update(chats_sent=F('chats_sent') + 1)
+    user.refresh_from_db(fields=['energy'])
+    return {
+        'session_id': session.id,
+        'session_title': session.title,
+        'bot_message': reply,
         'topic_clear': topic_clear,
         'topic': topic,
         'current_energy': float(user.energy),
-    })
+    }
+
+
+@login_required
+@require_POST
+def send_message(request):
+    """Handle AI Tutor chat messages with the same economy rules as the mobile app."""
+    turn, error = _start_chat_turn(request)
+    if error:
+        return error
+    reply = chatbot_response(turn['text'], turn['history'], turn['user'].preferred_language, user=turn['user'])
+    return JsonResponse(_finish_chat_turn(turn, reply))
+
+
+@login_required
+@require_POST
+def stream_message(request):
+    """Same as send_message, but sends the reply to the page while it is being written."""
+    turn, error = _start_chat_turn(request)
+    if error:
+        return error
+
+    def event(data):
+        return f"data: {json.dumps(data)}\n\n"
+
+    def events():
+        raw, shown, finished = '', 0, False
+        try:
+            for chunk in chatbot_response_stream(
+                turn['text'], turn['history'], turn['user'].preferred_language, user=turn['user']
+            ):
+                raw += chunk or ''
+                if raw.endswith(STREAM_ERRORS):
+                    break
+                visible = _visible_reply(raw)
+                if len(visible) > shown:
+                    yield event({'delta': visible[shown:]})
+                    shown = len(visible)
+            finished = True
+            if not raw.strip() or raw.endswith(STREAM_ERRORS):
+                turn['sent'].delete()  # nothing was answered: no charge, and a retry stays clean
+                yield event({'error': True})
+            else:
+                yield event({'done': True, **_finish_chat_turn(turn, raw)})
+        finally:
+            # The visitor left mid-reply: keep and charge what was already written.
+            if not finished and raw.strip():
+                _finish_chat_turn(turn, raw)
+
+    response = StreamingHttpResponse(events(), content_type='text/event-stream')
+    response['Cache-Control'] = 'no-cache'
+    response['X-Accel-Buffering'] = 'no'
+    return response
 
 
 @login_required
@@ -220,6 +329,7 @@ def generate_course_view(request):
     if not topic:
         return JsonResponse({'error': "Mavzu kiritilishi shart."}, status=400)
 
+    session_id = request.POST.get('session_id', '')
     sub = user.subscription_type or 'free'
     limit = ECONOMY_CONFIG['course_limit'].get(sub, 2)
     created_count = Course.objects.filter(creator=user).count()
@@ -245,6 +355,8 @@ def generate_course_view(request):
                 user_id=user.id,
                 difficulty=difficulty,
             )
+            if session_id:
+                cache.set(f"chat_task_session_{task.id}", (user.id, session_id), 3600)
             return JsonResponse({
                 'success': True,
                 'task_id': task.id,
@@ -254,6 +366,7 @@ def generate_course_view(request):
 
         course = generate_course_from_ai(topic, user.preferred_language, user, difficulty=difficulty)
         cache.delete(f"courses_list_v2_{user.id}")
+        _link_course_to_session(user.id, session_id, course.id)
         return JsonResponse({
             'success': True,
             'course_id': course.id,
@@ -466,6 +579,7 @@ class CourseDetailView(LoginRequiredMixin, DetailView):
         done_lessons = 0
         first_seen = False
         prev_completed = True
+        current_lesson = None
 
         for mod in modules:
             lessons_list = list(mod.lessons.order_by('order'))
@@ -483,9 +597,12 @@ class CourseDetailView(LoginRequiredMixin, DetailView):
                     les.prerequisite_locked = not unlocked
                 first_seen = True
                 prev_completed = les.user_done
+                if current_lesson is None and not les.user_done and not les.is_locked:
+                    current_lesson = les
             mod.ordered_lessons = lessons_list
 
         context['modules'] = modules
+        context['current_lesson'] = current_lesson
         context['completed_lesson_ids'] = completed_ids
         context['is_preview'] = is_preview
         context['is_enrolled'] = is_enrolled
@@ -1068,6 +1185,9 @@ def check_task_status(request, task_id):
     elif task.state == 'SUCCESS':
         result = task.result or {}
         course_id = result.get('course_id')
+        linked = cache.get(f"chat_task_session_{task_id}")
+        if linked and course_id and linked[0] == request.user.id:
+            _link_course_to_session(linked[0], linked[1], course_id)
         response_data['message'] = result.get('message', 'Kurs tayyor!')
         response_data['course_id'] = course_id
         response_data['title'] = result.get('title')
@@ -1085,7 +1205,12 @@ def check_task_status(request, task_id):
 @require_POST
 def clear_chat_history(request):
     try:
-        ChatMessage.objects.filter(user=request.user).delete()
+        session_id = request.POST.get('session_id', '')
+        if session_id.isdigit():
+            ChatSession.objects.filter(user=request.user, id=int(session_id)).delete()
+        else:
+            ChatSession.objects.filter(user=request.user).delete()
+            ChatMessage.objects.filter(user=request.user).delete()
         return JsonResponse({'success': True, 'message': 'Chat tarixi tozalandi!'})
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)

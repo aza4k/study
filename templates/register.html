@@ -14,7 +14,7 @@
                     <p class="text-sm font-bold text-[var(--text-sub)]">{{ t.auth_reg_sub }}</p>
                 </div>
             </div>
-            <span class="px-3 py-1 bg-[#34D399] text-[#111827] border-2 border-[#111827] rounded-xl text-xs font-black">+30 ⚡</span>
+            <span class="shrink-0 whitespace-nowrap px-3 py-1 bg-[#34D399] text-[#111827] border-2 border-[#111827] rounded-xl text-xs font-black">+30 <i class="fa-solid fa-bolt"></i></span>
         </div>
 
         {% if form.errors %}
@@ -28,17 +28,17 @@
         <form method="post" class="space-y-4">
             {% csrf_token %}
             <div class="grid sm:grid-cols-2 gap-4">
-                <div><label class="block text-xs font-black uppercase mb-1">First Name</label>{{ form.first_name }}</div>
-                <div><label class="block text-xs font-black uppercase mb-1">Last Name</label>{{ form.last_name }}</div>
+                <div><label class="block text-sm font-black mb-1">{{ t.f_first }}</label>{{ form.first_name }}</div>
+                <div><label class="block text-sm font-black mb-1">{{ t.f_last }}</label>{{ form.last_name }}</div>
             </div>
-            <div><label class="block text-xs font-black uppercase mb-1">Username</label>{{ form.username }}</div>
+            <div><label class="block text-sm font-black mb-1">{{ t.f_user }}</label>{{ form.username }}</div>
             <div class="grid sm:grid-cols-2 gap-4">
-                <div><label class="block text-xs font-black uppercase mb-1">Phone</label>{{ form.phone_number }}</div>
-                <div><label class="block text-xs font-black uppercase mb-1">Language</label>{{ form.preferred_language }}</div>
+                <div><label class="block text-sm font-black mb-1">{{ t.f_phone }}</label>{{ form.phone_number }}</div>
+                <div><label class="block text-sm font-black mb-1">{{ t.menu_lang }}</label>{{ form.preferred_language }}</div>
             </div>
             <div class="grid sm:grid-cols-2 gap-4">
-                <div><label class="block text-xs font-black uppercase mb-1">Password</label>{{ form.password1 }}</div>
-                <div><label class="block text-xs font-black uppercase mb-1">Confirm</label>{{ form.password2 }}</div>
+                <div><label class="block text-sm font-black mb-1">{{ t.f_pass }}</label>{{ form.password1 }}</div>
+                <div><label class="block text-sm font-black mb-1">{{ t.f_pass2 }}</label>{{ form.password2 }}</div>
             </div>
             <button type="submit" class="neo-btn w-full py-3.5 bg-[#FACC15] text-[#111827] text-base uppercase">
                 {{ t.nav_start }}
@@ -46,7 +46,7 @@
         </form>
 
         <div class="border-t-2 border-dashed border-[var(--border-ink)] pt-4 text-center text-sm font-bold">
-            <a href="{% url 'login' %}" class="text-[#0EA5E9] font-black underline">{{ t.nav_login }}</a>
+            <a href="{% url 'login' %}" class="inline-block py-3 text-[#0EA5E9] font-black underline">{{ t.nav_login }}</a>
         </div>
     </div>
 </div>

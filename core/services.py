@@ -112,6 +112,8 @@ def _create_fast_interaction(client, *, model: str, input_text: str, response_fo
         'model': model,
         'input': input_text,
         'generation_config': gen_config,
+        # We send the full context ourselves; server-side storage only adds 1-2s latency.
+        'store': False,
     }
     if response_format is not None:
         kwargs['response_format'] = response_format

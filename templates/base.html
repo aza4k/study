@@ -3,7 +3,7 @@
 <html lang="{{ active_lang|default:'uz' }}">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover{% block viewport_extra %}{% endblock %}">
     <title>{% block title %}StudyAi — AI Learning Platform{% endblock %}</title>
     <link rel="icon" type="image/png" href="{% static 'images/studyai_logo.png' %}">
     <script>
@@ -177,10 +177,36 @@
         .prose-neo pre { padding: 1rem; border-radius: 14px; border: 2.5px solid var(--border-ink); overflow-x: auto; margin: 1rem 0; background: #0F172A; color: #E2E8F0; }
         .prose-neo code { padding: 0.15rem 0.4rem; border-radius: 6px; background: var(--bg-soft); font-size: 0.9em; }
         .prose-neo pre code { padding: 0; background: transparent; }
+
+        /* ---- Phones ---- */
+        :root { --tabbar: 0px; }
+        #mobile-menu { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 88vh; border: 0; border-top: 3px solid var(--border-ink); border-radius: 22px 22px 0 0; background: var(--bg-card); color: var(--text-main); padding: 0; }
+        #mobile-menu::backdrop { background: rgba(0, 0, 0, .55); }
+        #mobile-menu[open] { animation: sheetUp .22s ease-out; }
+        @keyframes sheetUp { from { transform: translateY(40%); } to { transform: none; } }
+        .menu-row { display: flex; align-items: center; gap: .85rem; min-height: 52px; padding: 0 .75rem; border-radius: 14px; font-weight: 700; width: 100%; text-align: left; }
+        .menu-row:active { background: var(--bg-soft); }
+        .menu-row > i:first-child { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: #111827; flex-shrink: 0; }
+        .no-scrollbar { scrollbar-width: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        @media (max-width: 767px) {
+            body.has-tabbar { --tabbar: calc(64px + env(safe-area-inset-bottom)); padding-bottom: var(--tabbar); }
+            main .neo-card { border-width: 2.5px; border-radius: 18px; box-shadow: 3px 3px 0 var(--shadow-ink); }
+            main .neo-card.p-6, main .neo-card.p-5 { padding: 1.1rem; }
+            main .neo-card-sm { border-width: 2px; box-shadow: 2px 2px 0 var(--shadow-ink); }
+            .neo-btn { box-shadow: 2.5px 2.5px 0 var(--shadow-ink); }
+            .neo-btn:not(.h-10) { min-height: 44px; }
+            a.neo-btn:not(.hidden) { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; text-align: center; }
+            a.neo-btn.block:not(.hidden) { display: flex; }
+            /* 16px stops iPhones zooming in when a field is tapped */
+            .neo-input { font-size: 16px !important; }
+            select.neo-input { padding-left: .7rem; padding-right: .3rem; text-overflow: ellipsis; }
+        }
+        @media (prefers-reduced-motion: reduce) { #mobile-menu[open] { animation: none; } }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-screen flex flex-col pb-20 md:pb-0">
+<body class="min-h-screen flex flex-col {% if user.is_authenticated %}has-tabbar{% endif %}">
     <!-- Top Navbar -->
     <nav class="sticky top-0 z-50 border-b-[3px] border-[var(--border-ink)] bg-[var(--bg-card)]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
@@ -194,22 +220,22 @@
             <div class="hidden md:flex items-center gap-1">
                 {% if user.is_authenticated %}
                     {% with url_name=request.resolver_match.url_name %}
-                    <a href="{% url 'dashboard' %}" class="px-3 py-2 rounded-xl font-extrabold text-sm transition {% if url_name == 'dashboard' %}bg-[#FACC15] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
+                    <a href="{% url 'dashboard' %}" class="px-1.5 lg:px-3 py-2 rounded-xl font-extrabold text-xs lg:text-sm transition {% if url_name == 'dashboard' %}bg-[#FACC15] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
                         <i class="fa-solid fa-house mr-1"></i>{{ t.nav_home }}
                     </a>
-                    <a href="{% url 'explore' %}" class="px-3 py-2 rounded-xl font-extrabold text-sm transition {% if url_name == 'explore' %}bg-[#38BDF8] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
+                    <a href="{% url 'explore' %}" class="px-1.5 lg:px-3 py-2 rounded-xl font-extrabold text-xs lg:text-sm transition {% if url_name == 'explore' %}bg-[#38BDF8] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
                         <i class="fa-solid fa-compass mr-1"></i>{{ t.nav_explore }}
                     </a>
-                    <a href="{% url 'blitz_web' %}" class="px-3 py-2 rounded-xl font-extrabold text-sm transition {% if url_name == 'blitz_web' %}bg-[#34D399] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
+                    <a href="{% url 'blitz_web' %}" class="px-1.5 lg:px-3 py-2 rounded-xl font-extrabold text-xs lg:text-sm transition {% if url_name == 'blitz_web' %}bg-[#34D399] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
                         <i class="fa-solid fa-bolt mr-1"></i>{{ t.nav_blitz }}
                     </a>
-                    <a href="{% url 'chatbot' %}" class="px-3 py-2 rounded-xl font-extrabold text-sm transition {% if url_name == 'chatbot' %}bg-[#A78BFA] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
+                    <a href="{% url 'chatbot' %}" class="px-1.5 lg:px-3 py-2 rounded-xl font-extrabold text-xs lg:text-sm transition {% if url_name == 'chatbot' %}bg-[#A78BFA] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
                         <i class="fa-solid fa-robot mr-1"></i>{{ t.nav_ai }}
                     </a>
-                    <a href="{% url 'leaderboard' %}" class="px-3 py-2 rounded-xl font-extrabold text-sm transition {% if url_name == 'leaderboard' %}bg-[#F43F5E] text-white border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
+                    <a href="{% url 'leaderboard' %}" class="px-1.5 lg:px-3 py-2 rounded-xl font-extrabold text-xs lg:text-sm transition {% if url_name == 'leaderboard' %}bg-[#F43F5E] text-white border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
                         <i class="fa-solid fa-trophy mr-1"></i>{{ t.nav_rank }}
                     </a>
-                    <a href="{% url 'store_web' %}" class="px-3 py-2 rounded-xl font-extrabold text-sm transition {% if url_name == 'store_web' %}bg-[#FACC15] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
+                    <a href="{% url 'store_web' %}" class="px-1.5 lg:px-3 py-2 rounded-xl font-extrabold text-xs lg:text-sm transition {% if url_name == 'store_web' %}bg-[#FACC15] text-[#111827] border-2 border-[#111827]{% else %}hover:bg-[var(--bg-soft)]{% endif %}">
                         <i class="fa-solid fa-store mr-1"></i>{{ t.nav_store }}
                     </a>
                     {% endwith %}
@@ -222,33 +248,71 @@
 
             <!-- Right Controls -->
             <div class="flex items-center gap-2">
+                <a href="https://play.google.com/store/apps/details?id=com.fundev.uz" target="_blank" rel="noopener" title="{{ t.get_on_play }}" class="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#34D399] text-[#111827] border-2 border-[#111827] shadow-[2px_2px_0px_#111827] text-xs font-black hover:opacity-90">
+                    <i class="fa-brands fa-google-play"></i>
+                    <span>{{ t.nav_app }}</span>
+                </a>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'store_web' %}" title="{{ t.nav_store }}" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#38BDF8] text-[#111827] border-2 border-[#111827] shadow-[2px_2px_0px_#111827] text-xs font-black hover:opacity-90">
+                    <a href="{% url 'store_web' %}" title="{{ t.nav_store }}" class="flex items-center gap-1.5 px-3 md:px-2.5 h-10 md:h-auto md:py-1.5 rounded-xl bg-[#38BDF8] text-[#111827] border-2 border-[#111827] shadow-[2px_2px_0px_#111827] text-xs font-black hover:opacity-90">
                         <img src="{% static 'images/icon_energy.png' %}" alt="E" class="w-4 h-4 rounded">
                         <span id="nav-energy-val">{{ user.energy|floatformat:0 }}</span>
                     </a>
                     <a href="{% url 'profile_web' %}" title="{{ t.nav_profile }}" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FACC15] text-[#111827] border-2 border-[#111827] shadow-[2px_2px_0px_#111827] text-xs font-black">
                         <i class="fa-solid fa-user"></i>
-                        <span>{{ user.username }}</span>
+                        <span class="md:hidden lg:inline max-w-[9rem] truncate">{{ user.username }}</span>
                     </a>
                 {% else %}
-                    <a href="{% url 'login' %}" class="px-3 py-2 rounded-xl font-extrabold text-sm hover:bg-[var(--bg-soft)]">{{ t.nav_login }}</a>
+                    <a href="{% url 'login' %}" class="px-2 sm:px-3 py-2.5 rounded-xl font-extrabold text-sm hover:bg-[var(--bg-soft)]">{{ t.nav_login }}</a>
                     <a href="{% url 'register' %}" class="neo-btn px-4 py-2 bg-[#FACC15] text-[#111827] text-sm">{{ t.nav_start }}</a>
                 {% endif %}
 
-                <button type="button" onclick="toggleTheme()" title="Theme" class="w-9 h-9 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--bg-soft)] flex items-center justify-center text-sm hover:opacity-85">
+                <button type="button" onclick="toggleTheme()" title="Theme" class="hidden md:flex w-9 h-9 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--bg-soft)] items-center justify-center text-sm hover:opacity-85">
                     <i id="theme-icon" class="fa-solid fa-moon"></i>
                 </button>
 
-                <select id="web-lang-select" onchange="switchWebLanguage(this.value)" aria-label="Language" class="px-2 py-1.5 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--bg-soft)] text-xs font-black cursor-pointer">
+                <select id="web-lang-select" onchange="switchWebLanguage(this.value)" aria-label="Language" class="hidden md:block px-2 py-1.5 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--bg-soft)] text-xs font-black cursor-pointer">
                     <option value="uz" {% if active_lang == 'uz' %}selected{% endif %}>O'Z</option>
                     <option value="kaa" {% if active_lang == 'kaa' %}selected{% endif %}>QR</option>
                     <option value="ru" {% if active_lang == 'ru' %}selected{% endif %}>RU</option>
                     <option value="en" {% if active_lang == 'en' %}selected{% endif %}>EN</option>
                 </select>
+
+                <button type="button" onclick="document.getElementById('mobile-menu').showModal()" aria-label="{{ t.menu }}" class="md:hidden w-10 h-10 rounded-xl hover:bg-[var(--bg-soft)] text-xl"><i class="fa-solid fa-bars"></i></button>
             </div>
         </div>
     </nav>
+
+    <!-- Phone menu: everything that does not fit in the bottom bar -->
+    <dialog id="mobile-menu" aria-label="{{ t.menu }}" onclick="if (event.target === this || event.target.closest('[data-close]')) this.close()">
+        <div class="p-4 space-y-2" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))">
+            <div class="flex items-center justify-between pl-3">
+                <span class="text-lg font-black">{{ t.menu }}</span>
+                <button type="button" data-close aria-label="{{ t.chat_close }}" class="w-11 h-11 rounded-xl text-lg"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            {% if user.is_authenticated %}
+            <a href="{% url 'blitz_web' %}" class="menu-row"><i class="fa-solid fa-bolt bg-[#34D399]"></i>{{ t.nav_blitz }}</a>
+            <a href="{% url 'store_web' %}" class="menu-row"><i class="fa-solid fa-store bg-[#38BDF8]"></i>{{ t.store_title }}</a>
+            {% else %}
+            <a href="{% url 'landing' %}#features" data-close class="menu-row"><i class="fa-solid fa-wand-magic-sparkles bg-[#A78BFA]"></i>{{ t.nav_features }}</a>
+            <a href="{% url 'pricing' %}" class="menu-row"><i class="fa-solid fa-tags bg-[#FACC15]"></i>{{ t.nav_pricing }}</a>
+            {% endif %}
+            <a href="https://play.google.com/store/apps/details?id=com.fundev.uz" target="_blank" rel="noopener" class="menu-row"><i class="fa-brands fa-google-play bg-[#34D399]"></i>{{ t.nav_app }}</a>
+            <a href="{% url 'support_page' %}" class="menu-row"><i class="fa-solid fa-headset bg-[#FB923C]"></i>{{ t.nav_support }}</a>
+            <button type="button" onclick="toggleTheme()" class="menu-row"><i class="fa-solid fa-moon bg-[#CBD5E1]"></i>{{ t.menu_theme }}<span class="ml-auto w-12 h-7 rounded-full border-2 border-[var(--border-ink)] p-0.5 bg-[var(--bg-soft)] dark:bg-[#34D399]"><span class="block w-5 h-5 rounded-full bg-[var(--text-main)] transition-transform dark:translate-x-5"></span></span></button>
+            <div class="px-3 pt-2">
+                <div class="text-sm font-bold text-[var(--text-sub)] mb-2">{{ t.menu_lang }}</div>
+                <div class="grid grid-cols-2 gap-2">
+                    {% for code, name in web_languages %}
+                    <button type="button" onclick="switchWebLanguage('{{ code }}')" {% if active_lang == code %}aria-current="true"{% endif %} class="h-11 rounded-xl border-2 text-sm font-bold {% if active_lang == code %}border-[#111827] bg-[#FACC15] text-[#111827]{% else %}border-[var(--border-ink)] bg-[var(--bg-soft)]{% endif %}">{{ name }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="flex flex-wrap justify-center gap-x-6 pt-2 text-sm font-medium text-[var(--text-sub)]">
+                <a href="{% url 'privacy_policy' %}" class="py-3">{{ t.footer_privacy }}</a>
+                <a href="{% url 'terms_of_use' %}" class="py-3">{{ t.footer_terms }}</a>
+            </div>
+        </div>
+    </dialog>
 
     {% if messages %}
     <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-2">
@@ -268,41 +332,45 @@
     </main>
 
     {% if user.is_authenticated %}
-    <div class="md:hidden fixed bottom-0 inset-x-0 z-50 border-t-[3px] border-[var(--border-ink)] bg-[var(--bg-card)] px-1 py-1.5 flex justify-around items-center">
-        {% with url_name=request.resolver_match.url_name %}
-        <a href="{% url 'dashboard' %}" class="flex flex-col items-center px-2.5 py-1 rounded-xl {% if url_name == 'dashboard' %}bg-[#FACC15] text-[#111827]{% endif %}">
-            <i class="fa-solid fa-house text-sm"></i>
-            <span class="text-[10px] font-black mt-0.5">{{ t.nav_home }}</span>
+    {% with url_name=request.resolver_match.url_name %}
+    <nav id="tabbar" class="md:hidden fixed bottom-0 inset-x-0 z-50 border-t-[2.5px] border-[var(--border-ink)] bg-[var(--bg-card)] px-1 grid grid-cols-5 grid-rows-[minmax(0,1fr)]" style="height: var(--tabbar); padding-bottom: env(safe-area-inset-bottom)">
+        <a href="{% url 'dashboard' %}" {% if url_name == 'dashboard' or url_name == 'course_detail' or url_name == 'lesson_detail' or url_name == 'blitz_web' %}aria-current="page"{% endif %} class="flex flex-col items-center justify-center gap-1 min-w-0 {% if url_name == 'dashboard' or url_name == 'course_detail' or url_name == 'lesson_detail' or url_name == 'blitz_web' %}text-[var(--text-main)]{% else %}text-[var(--text-sub)]{% endif %}">
+            <span class="w-12 h-7 rounded-full grid place-items-center {% if url_name == 'dashboard' or url_name == 'course_detail' or url_name == 'lesson_detail' or url_name == 'blitz_web' %}bg-[#FACC15] text-[#111827]{% endif %}"><i class="fa-solid fa-house"></i></span>
+            <span class="text-[11px] font-bold leading-[1.15] truncate max-w-full shrink-0">{{ t.nav_home }}</span>
         </a>
-        <a href="{% url 'explore' %}" class="flex flex-col items-center px-2.5 py-1 rounded-xl {% if url_name == 'explore' %}bg-[#38BDF8] text-[#111827]{% endif %}">
-            <i class="fa-solid fa-compass text-sm"></i>
-            <span class="text-[10px] font-black mt-0.5">{{ t.nav_explore }}</span>
+        <a href="{% url 'explore' %}" {% if url_name == 'explore' %}aria-current="page"{% endif %} class="flex flex-col items-center justify-center gap-1 min-w-0 {% if url_name == 'explore' %}text-[var(--text-main)]{% else %}text-[var(--text-sub)]{% endif %}">
+            <span class="w-12 h-7 rounded-full grid place-items-center {% if url_name == 'explore' %}bg-[#38BDF8] text-[#111827]{% endif %}"><i class="fa-solid fa-compass"></i></span>
+            <span class="text-[11px] font-bold leading-[1.15] truncate max-w-full shrink-0">{{ t.nav_explore }}</span>
         </a>
-        <a href="{% url 'blitz_web' %}" class="flex flex-col items-center px-2.5 py-1 rounded-xl {% if url_name == 'blitz_web' %}bg-[#34D399] text-[#111827]{% endif %}">
-            <i class="fa-solid fa-bolt text-sm"></i>
-            <span class="text-[10px] font-black mt-0.5">{{ t.nav_blitz }}</span>
+        <a href="{% url 'chatbot' %}" {% if url_name == 'chatbot' %}aria-current="page"{% endif %} class="flex flex-col items-center justify-end gap-1 pb-[9px] min-w-0">
+            <span class="{% if url_name == 'chatbot' %}w-12 h-7 rounded-full{% else %}w-14 h-14 rounded-2xl border-[2.5px] border-[#111827] shadow-[2px_2px_0px_#111827] text-2xl{% endif %} bg-[#A78BFA] text-[#111827] grid place-items-center shrink-0"><i class="fa-solid fa-robot"></i></span>
+            <span class="text-[11px] font-black leading-[1.15] truncate max-w-full shrink-0">{{ t.nav_ai }}</span>
         </a>
-        <a href="{% url 'store_web' %}" class="flex flex-col items-center px-2.5 py-1 rounded-xl {% if url_name == 'store_web' %}bg-[#FACC15] text-[#111827]{% endif %}">
-            <i class="fa-solid fa-store text-sm"></i>
-            <span class="text-[10px] font-black mt-0.5">{{ t.nav_store }}</span>
+        <a href="{% url 'leaderboard' %}" {% if url_name == 'leaderboard' %}aria-current="page"{% endif %} class="flex flex-col items-center justify-center gap-1 min-w-0 {% if url_name == 'leaderboard' %}text-[var(--text-main)]{% else %}text-[var(--text-sub)]{% endif %}">
+            <span class="w-12 h-7 rounded-full grid place-items-center {% if url_name == 'leaderboard' %}bg-[#34D399] text-[#111827]{% endif %}"><i class="fa-solid fa-trophy"></i></span>
+            <span class="text-[11px] font-bold leading-[1.15] truncate max-w-full shrink-0">{{ t.nav_rank }}</span>
         </a>
-        <a href="{% url 'profile_web' %}" class="flex flex-col items-center px-2.5 py-1 rounded-xl {% if url_name == 'profile_web' %}bg-[#F43F5E] text-white{% endif %}">
-            <i class="fa-solid fa-user text-sm"></i>
-            <span class="text-[10px] font-black mt-0.5">{{ t.nav_profile }}</span>
+        <a href="{% url 'profile_web' %}" {% if url_name == 'profile_web' or url_name == 'store_web' %}aria-current="page"{% endif %} class="flex flex-col items-center justify-center gap-1 min-w-0 {% if url_name == 'profile_web' or url_name == 'store_web' %}text-[var(--text-main)]{% else %}text-[var(--text-sub)]{% endif %}">
+            <span class="w-12 h-7 rounded-full grid place-items-center {% if url_name == 'profile_web' or url_name == 'store_web' %}bg-[#FB923C] text-[#111827]{% endif %}"><i class="fa-solid fa-user"></i></span>
+            <span class="text-[11px] font-bold leading-[1.15] truncate max-w-full shrink-0">{{ t.nav_profile }}</span>
         </a>
-        {% endwith %}
-    </div>
+    </nav>
+    {% endwith %}
     {% endif %}
 
-    <footer class="border-t-[3px] border-[var(--border-ink)] bg-[#111827] text-gray-300 py-10 mt-12">
+    <footer class="{% if user.is_authenticated %}hidden md:block {% endif %}border-t-[3px] border-[var(--border-ink)] bg-[#111827] text-gray-300 py-10 mt-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid md:grid-cols-3 gap-8 mb-8">
-                <div>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-8 mb-8">
+                <div class="col-span-2 md:col-span-1">
                     <div class="flex items-center gap-2.5 mb-3">
                         <img src="{% static 'images/studyai_logo.png' %}" alt="StudyAi" class="w-9 h-9 rounded-xl border-2 border-white/20">
                         <span class="text-xl font-black text-white">StudyAi</span>
                     </div>
                     <p class="text-sm text-gray-400">{{ t.footer_desc }}</p>
+                    <a href="https://play.google.com/store/apps/details?id=com.fundev.uz" target="_blank" rel="noopener" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-xl bg-[#34D399] text-[#111827] border-2 border-[#111827] text-sm font-black hover:opacity-90">
+                        <i class="fa-brands fa-google-play"></i>
+                        <span>{{ t.get_on_play }}</span>
+                    </a>
                 </div>
                 <div>
                     <h4 class="text-white font-black mb-3">{{ t.footer_platform }}</h4>

@@ -9,7 +9,7 @@
         <div class="flex items-center gap-4">
             <img src="{% static 'images/icon_trophy.png' %}" alt="" class="w-14 h-14 rounded-2xl border-2 border-[#111827] bg-white neo-float">
             <div>
-                <h1 class="text-2xl sm:text-3xl font-black">{{ t.rank_title }}</h1>
+                <h1 class="text-xl sm:text-3xl font-black leading-tight">{{ t.rank_title }}</h1>
                 <p class="text-xs sm:text-sm font-extrabold">{{ t.rank_league }} <span class="px-2 py-0.5 bg-[#FACC15] border border-[#111827] rounded">{{ current_user_league }}</span> &bull; {{ current_user_xp }} XP</p>
             </div>
         </div>
@@ -22,14 +22,14 @@
 
     <div class="space-y-3">
         {% for entry in leaderboard %}
-        <div class="neo-card-sm neo-card-interactive neo-reveal p-4 flex items-center justify-between gap-4 {% if entry.is_current_user %}bg-[#FACC15] text-[#111827]{% endif %}">
-            <div class="flex items-center gap-3.5">
-                <div class="w-10 h-10 rounded-xl border-2 border-[#111827] flex items-center justify-center font-black text-base {% if entry.rank == 1 %}bg-[#FACC15] text-[#111827]{% elif entry.rank == 2 %}bg-gray-200 text-[#111827]{% elif entry.rank == 3 %}bg-[#FB923C] text-[#111827]{% else %}bg-[var(--bg-soft)]{% endif %}">
+        <div class="neo-card-sm neo-card-interactive neo-reveal p-3 md:p-4 flex items-center justify-between gap-3 {% if entry.is_current_user %}bg-[#FACC15] text-[#111827]{% endif %}">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 shrink-0 rounded-xl border-2 border-[#111827] flex items-center justify-center font-black text-base {% if entry.rank == 1 %}bg-[#FACC15] text-[#111827]{% elif entry.rank == 2 %}bg-gray-200 text-[#111827]{% elif entry.rank == 3 %}bg-[#FB923C] text-[#111827]{% else %}bg-[var(--bg-soft)]{% endif %}">
                     #{{ entry.rank }}
                 </div>
-                <div>
+                <div class="min-w-0">
                     <div class="font-black text-base flex items-center gap-2">
-                        <span>{{ entry.user.first_name|default:entry.user.username }}</span>
+                        <span class="truncate">{{ entry.user.first_name|default:entry.user.username }}</span>
                         {% if entry.user.subscription_type != 'free' %}
                         <span class="px-2 py-0.5 bg-[#38BDF8] text-[#111827] border border-[#111827] rounded text-[10px] font-black uppercase">{{ entry.user.subscription_type }}</span>
                         {% endif %}

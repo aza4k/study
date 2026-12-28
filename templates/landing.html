@@ -4,8 +4,8 @@
 {% block title %}StudyAi — {{ t.hero_badge }}{% endblock %}
 
 {% block content %}
-<section class="grid lg:grid-cols-12 gap-8 items-center py-6 sm:py-10">
-    <div class="lg:col-span-7 space-y-6 neo-reveal">
+<section class="grid lg:grid-cols-12 gap-8 items-center py-2 sm:py-10">
+    <div class="lg:col-span-7 space-y-5 sm:space-y-6 neo-reveal">
         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#38BDF8] text-[#111827] border-2 border-[#111827] rounded-xl font-black text-xs uppercase shadow-[3px_3px_0px_#111827]">
             <span>{{ t.hero_badge }}</span>
         </div>
@@ -14,18 +14,22 @@
             {{ t.hero_title_1 }} <span class="bg-[#FACC15] text-[#111827] px-2.5 py-0.5 rounded-xl border-2 border-[#111827] inline-block">{{ t.hero_title_highlight }}</span> {{ t.hero_title_2 }}
         </h1>
 
-        <p class="text-lg sm:text-xl font-semibold text-[var(--text-sub)] max-w-2xl leading-relaxed">
+        <p class="text-base sm:text-xl font-medium sm:font-semibold text-[var(--text-sub)] max-w-2xl leading-relaxed">
             {{ t.hero_sub }}
         </p>
 
-        <div class="flex flex-wrap gap-4 pt-2">
-            <a href="{% url 'register' %}" class="neo-btn px-7 py-4 bg-[#FACC15] text-[#111827] text-base flex items-center gap-2.5">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4 pt-2">
+            <a href="{% url 'register' %}" class="neo-btn px-7 py-4 bg-[#FACC15] text-[#111827] text-base flex items-center justify-center gap-2.5">
                 <i class="fa-solid fa-rocket"></i>
                 <span>{{ t.hero_cta_free }}</span>
             </a>
-            <a href="{% url 'login' %}" class="neo-btn px-7 py-4 bg-[var(--bg-card)] text-base flex items-center gap-2.5">
+            <a href="{% url 'login' %}" class="neo-btn px-7 py-4 bg-[var(--bg-card)] text-base hidden sm:flex items-center justify-center gap-2.5">
                 <i class="fa-solid fa-right-to-bracket"></i>
                 <span>{{ t.hero_cta_login }}</span>
+            </a>
+            <a href="https://play.google.com/store/apps/details?id=com.fundev.uz" target="_blank" rel="noopener" class="neo-btn px-7 py-4 bg-[#34D399] text-[#111827] text-base flex items-center justify-center gap-2.5">
+                <i class="fa-brands fa-google-play"></i>
+                <span>{{ t.get_on_play }}</span>
             </a>
         </div>
 
@@ -40,12 +44,12 @@
             </div>
             <div class="neo-card-sm neo-card-interactive p-3.5 text-center bg-[#34D399] text-[#111827]">
                 <div class="text-2xl font-black">{{ t.stat_langs }}</div>
-                <div class="text-[11px] font-black uppercase">UZ / QR / RU / EN</div>
+                <div class="text-[11px] font-black">UZ QR RU EN</div>
             </div>
         </div>
     </div>
 
-    <div class="lg:col-span-5 neo-reveal">
+    <div class="hidden sm:block lg:col-span-5 neo-reveal">
         <div class="neo-card p-6 bg-[#38BDF8] text-[#111827] space-y-4">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -55,7 +59,7 @@
                         <div class="text-xs font-extrabold opacity-80">Android + Web</div>
                     </div>
                 </div>
-                <span class="px-3 py-1 bg-[#FACC15] border-2 border-[#111827] rounded-xl font-black text-xs">+30 ⚡</span>
+                <span class="px-3 py-1 bg-[#FACC15] border-2 border-[#111827] rounded-xl font-black text-xs">+30 <i class="fa-solid fa-bolt"></i></span>
             </div>
             <div class="neo-card-sm p-4 bg-white text-[#111827]">
                 <img src="{% static 'images/onboard_1.png' %}" alt="" class="w-full max-h-60 object-contain mx-auto neo-float">
@@ -74,62 +78,75 @@
     </div>
 </section>
 
-<section id="features" class="py-12 space-y-8">
+<section id="features" class="py-8 md:py-12 space-y-5 md:space-y-8 scroll-mt-16">
     <div class="text-center max-w-2xl mx-auto space-y-2 neo-reveal">
         <span class="inline-block px-3 py-1 bg-[#A78BFA] text-[#111827] border-2 border-[#111827] rounded-lg font-black text-xs uppercase">{{ t.feat_badge }}</span>
-        <h2 class="text-3xl sm:text-4xl font-black">{{ t.feat_title }}</h2>
+        <h2 class="text-2xl sm:text-4xl font-black">{{ t.feat_title }}</h2>
     </div>
 
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div class="neo-card neo-card-interactive neo-reveal p-6 space-y-3">
-            <img src="{% static 'images/icon_coding.png' %}" alt="" class="w-12 h-12 rounded-xl border-2 border-[#111827]">
-            <h3 class="text-xl font-black">{{ t.hero_title_highlight }}</h3>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+        <div class="neo-card neo-card-interactive neo-reveal p-4 sm:p-6 flex sm:block gap-3.5 sm:space-y-3">
+            <img src="{% static 'images/icon_coding.png' %}" alt="" class="w-12 h-12 shrink-0 rounded-xl border-2 border-[#111827]">
+            <div class="space-y-1 sm:space-y-3">
+            <h3 class="text-lg sm:text-xl font-black leading-snug">{{ t.hero_title_highlight }}</h3>
             <p class="text-sm text-[var(--text-sub)] font-semibold">{{ t.dash_sub }}</p>
+            </div>
         </div>
-        <div class="neo-card neo-card-interactive neo-reveal p-6 space-y-3">
-            <img src="{% static 'images/icon_pdf.png' %}" alt="" class="w-12 h-12 rounded-xl border-2 border-[#111827]">
-            <h3 class="text-xl font-black">{{ t.dash_pdf_btn }}</h3>
+        <div class="neo-card neo-card-interactive neo-reveal p-4 sm:p-6 flex sm:block gap-3.5 sm:space-y-3">
+            <img src="{% static 'images/icon_pdf.png' %}" alt="" class="w-12 h-12 shrink-0 rounded-xl border-2 border-[#111827]">
+            <div class="space-y-1 sm:space-y-3">
+            <h3 class="text-lg sm:text-xl font-black leading-snug">{{ t.dash_pdf_btn }}</h3>
             <p class="text-sm text-[var(--text-sub)] font-semibold">PDF → AI Lessons, Flashcards &amp; Quizzes</p>
+            </div>
         </div>
-        <div class="neo-card neo-card-interactive neo-reveal p-6 space-y-3">
-            <img src="{% static 'images/icon_blitz.png' %}" alt="" class="w-12 h-12 rounded-xl border-2 border-[#111827]">
-            <h3 class="text-xl font-black">{{ t.blitz_title }}</h3>
+        <div class="neo-card neo-card-interactive neo-reveal p-4 sm:p-6 flex sm:block gap-3.5 sm:space-y-3">
+            <img src="{% static 'images/icon_blitz.png' %}" alt="" class="w-12 h-12 shrink-0 rounded-xl border-2 border-[#111827]">
+            <div class="space-y-1 sm:space-y-3">
+            <h3 class="text-lg sm:text-xl font-black leading-snug">{{ t.blitz_title }}</h3>
             <p class="text-sm text-[var(--text-sub)] font-semibold">{{ t.blitz_sub }}</p>
+            </div>
         </div>
-        <div class="neo-card neo-card-interactive neo-reveal p-6 space-y-3">
-            <img src="{% static 'images/icon_mentor.png' %}" alt="" class="w-12 h-12 rounded-xl border-2 border-[#111827]">
-            <h3 class="text-xl font-black">{{ t.chat_title }}</h3>
+        <div class="neo-card neo-card-interactive neo-reveal p-4 sm:p-6 flex sm:block gap-3.5 sm:space-y-3">
+            <img src="{% static 'images/icon_mentor.png' %}" alt="" class="w-12 h-12 shrink-0 rounded-xl border-2 border-[#111827]">
+            <div class="space-y-1 sm:space-y-3">
+            <h3 class="text-lg sm:text-xl font-black leading-snug">{{ t.chat_title }}</h3>
             <p class="text-sm text-[var(--text-sub)] font-semibold">{{ t.chat_sub }}</p>
+            </div>
         </div>
-        <div class="neo-card neo-card-interactive neo-reveal p-6 space-y-3">
-            <img src="{% static 'images/icon_streak.png' %}" alt="" class="w-12 h-12 rounded-xl border-2 border-[#111827]">
-            <h3 class="text-xl font-black">{{ t.dash_quests }}</h3>
+        <div class="neo-card neo-card-interactive neo-reveal p-4 sm:p-6 flex sm:block gap-3.5 sm:space-y-3">
+            <img src="{% static 'images/icon_streak.png' %}" alt="" class="w-12 h-12 shrink-0 rounded-xl border-2 border-[#111827]">
+            <div class="space-y-1 sm:space-y-3">
+            <h3 class="text-lg sm:text-xl font-black leading-snug">{{ t.dash_quests }}</h3>
             <p class="text-sm text-[var(--text-sub)] font-semibold">{{ t.store_how_3 }}</p>
+            </div>
         </div>
-        <div class="neo-card neo-card-interactive neo-reveal p-6 space-y-3">
-            <img src="{% static 'images/icon_trophy.png' %}" alt="" class="w-12 h-12 rounded-xl border-2 border-[#111827]">
-            <h3 class="text-xl font-black">{{ t.rank_title }}</h3>
+        <div class="neo-card neo-card-interactive neo-reveal p-4 sm:p-6 flex sm:block gap-3.5 sm:space-y-3">
+            <img src="{% static 'images/icon_trophy.png' %}" alt="" class="w-12 h-12 shrink-0 rounded-xl border-2 border-[#111827]">
+            <div class="space-y-1 sm:space-y-3">
+            <h3 class="text-lg sm:text-xl font-black leading-snug">{{ t.rank_title }}</h3>
             <p class="text-sm text-[var(--text-sub)] font-semibold">{{ t.prof_certs }} (PDF)</p>
+            </div>
         </div>
     </div>
 </section>
 
-<section class="py-8 neo-reveal">
+<section class="py-2 sm:py-8 neo-reveal">
     <div class="neo-card p-6 sm:p-10 bg-[#FACC15] text-[#111827]">
-        <div class="grid md:grid-cols-3 gap-6 items-center text-center">
-            <div class="neo-card-sm neo-card-interactive p-5 bg-white text-[#111827] space-y-3">
-                <img src="{% static 'images/onboard_1.png' %}" alt="" class="h-32 mx-auto object-contain">
-                <div class="font-black text-lg">1. {{ t.dash_create_btn }}</div>
+        <div class="grid md:grid-cols-3 gap-3 md:gap-6 items-center md:text-center">
+            <div class="neo-card-sm neo-card-interactive !p-3 md:!p-5 bg-white text-[#111827] flex items-center gap-3 md:block md:space-y-3">
+                <img src="{% static 'images/onboard_1.png' %}" alt="" class="h-16 md:h-32 md:mx-auto object-contain">
+                <div class="font-black text-base md:text-lg">1. {{ t.dash_create_btn }}</div>
             </div>
-            <div class="neo-card-sm neo-card-interactive p-5 bg-white text-[#111827] space-y-3">
-                <img src="{% static 'images/onboard_2.png' %}" alt="" class="h-32 mx-auto object-contain">
-                <div class="font-black text-lg">2. {{ t.lesson_flashcards }} &amp; {{ t.nav_blitz }}</div>
+            <div class="neo-card-sm neo-card-interactive !p-3 md:!p-5 bg-white text-[#111827] flex items-center gap-3 md:block md:space-y-3">
+                <img src="{% static 'images/onboard_2.png' %}" alt="" class="h-16 md:h-32 md:mx-auto object-contain">
+                <div class="font-black text-base md:text-lg">2. {{ t.lesson_flashcards }} &amp; {{ t.nav_blitz }}</div>
             </div>
-            <div class="neo-card-sm neo-card-interactive p-5 bg-white text-[#111827] space-y-3">
-                <img src="{% static 'images/onboard_3.png' %}" alt="" class="h-32 mx-auto object-contain">
-                <div class="font-black text-lg">3. {{ t.prof_certs }}</div>
+            <div class="neo-card-sm neo-card-interactive !p-3 md:!p-5 bg-white text-[#111827] flex items-center gap-3 md:block md:space-y-3">
+                <img src="{% static 'images/onboard_3.png' %}" alt="" class="h-16 md:h-32 md:mx-auto object-contain">
+                <div class="font-black text-base md:text-lg">3. {{ t.prof_certs }}</div>
             </div>
         </div>
+        <a href="{% url 'register' %}" class="neo-btn block sm:hidden mt-4 py-3.5 bg-white text-[#111827] text-center text-base">{{ t.hero_cta_free }}</a>
     </div>
 </section>
 {% endblock %}
