@@ -18,3 +18,4 @@ Markdown>=3.6
 sqlparse>=0.5
 asgiref>=3.8
 packaging>=24.0
+app-store-server-library>=3.0

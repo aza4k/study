@@ -3,6 +3,7 @@ import os
 import urllib.request
 from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
+from pathlib import Path
 
 from django.core.cache import cache
 from django.utils import timezone
@@ -12,6 +13,8 @@ from google.oauth2 import service_account
 
 ANDROID_PACKAGE_NAME = os.getenv('GOOGLE_PLAY_PACKAGE_NAME', 'com.fundev.uz')
 APPLE_BUNDLE_ID = os.getenv('APPLE_BUNDLE_ID', 'com.fundev.uz')
+APPLE_APP_ID = int(os.getenv('APPLE_APP_ID', '6840024309'))
+APPLE_ROOT_CERT_PATH = Path(__file__).resolve().parent / 'certs' / 'AppleRootCA-G3.cer'
 APPLE_PROD_VERIFY_URL = 'https://buy.itunes.apple.com/verifyReceipt'
 APPLE_SANDBOX_VERIFY_URL = 'https://sandbox.itunes.apple.com/verifyReceipt'
 ANDROID_PUBLISHER_SCOPE = 'https://www.googleapis.com/auth/androidpublisher'
@@ -135,6 +138,67 @@ def verify_google_play_purchase(product_id: str, purchase_token: str) -> dict:
     }
 
 
+def _apple_root_certificates() -> list:
+    return [APPLE_ROOT_CERT_PATH.read_bytes()]
+
+
+def _decode_apple_transaction(signed_transaction: str):
+    """
+    Checks a StoreKit 2 signed transaction against Apple's root certificate and our bundle ID.
+    Sandbox is accepted too: App Review and TestFlight buy in Sandbox against the production server.
+    """
+    from appstoreserverlibrary.models.Environment import Environment
+    from appstoreserverlibrary.signed_data_verifier import (
+        SignedDataVerifier,
+        VerificationException,
+        VerificationStatus,
+    )
+
+    roots = _apple_root_certificates()
+    for environment in (Environment.PRODUCTION, Environment.SANDBOX):
+        verifier = SignedDataVerifier(roots, False, environment, APPLE_BUNDLE_ID, APPLE_APP_ID)
+        try:
+            return verifier.verify_and_decode_transaction(signed_transaction)
+        except VerificationException as exc:
+            if exc.status == VerificationStatus.INVALID_ENVIRONMENT:
+                continue
+            raise BillingVerificationError(f"Apple xaridi tasdiqlanmadi ({exc.status.name}).") from exc
+    raise BillingVerificationError("Apple xaridi muhiti noto'g'ri.")
+
+
+def verify_apple_transaction(product_id: str, signed_transaction: str) -> dict:
+    """Verifies a StoreKit 2 purchase (the signed transaction current iOS builds send)."""
+    if product_id not in PLAY_ONE_TIME_PRODUCTS and product_id not in PLAY_SUBSCRIPTIONS:
+        raise BillingVerificationError(f"Noma'lum mahsulot ID: {product_id}")
+
+    tx = _decode_apple_transaction(signed_transaction)
+    if tx.productId != product_id:
+        raise BillingVerificationError("Apple xaridi boshqa mahsulotga tegishli.")
+    if not tx.transactionId:
+        raise BillingVerificationError("Apple xaridida tranzaksiya raqami yo'q.")
+    if tx.revocationDate:
+        raise BillingVerificationError("Apple xaridi bekor qilingan yoki puli qaytarilgan.")
+    if tx.isUpgraded:
+        raise BillingVerificationError("Apple obunasi boshqa tarifga almashtirilgan.")
+
+    raw = {
+        'bundle_id': tx.bundleId,
+        'environment': tx.rawEnvironment,
+        'transaction_id': tx.transactionId,
+        'original_transaction_id': tx.originalTransactionId,
+        'expires_date_ms': tx.expiresDate,
+    }
+    if product_id in PLAY_ONE_TIME_PRODUCTS:
+        return {'purchase_type': 'one_time', 'order_id': tx.transactionId, 'expires_at': None, 'raw': raw}
+
+    if not tx.expiresDate:
+        raise BillingVerificationError("Apple obunasida tugash sanasi yo'q.")
+    expires_at = datetime.fromtimestamp(tx.expiresDate / 1000.0, tz=dt_timezone.utc)
+    if expires_at <= timezone.now():
+        raise BillingVerificationError("Apple obuna muddati tugagan.")
+    return {'purchase_type': 'subscription', 'order_id': tx.transactionId, 'expires_at': expires_at, 'raw': raw}
+
+
 def _post_apple_verify(url: str, payload: dict) -> dict:
     req = urllib.request.Request(
         url,
@@ -150,7 +214,11 @@ def verify_apple_receipt(product_id: str, receipt_data: str, transaction_id: str
     """
     Verifies an iOS App Store receipt (consumable energy pack or auto-renewable subscription)
     against Apple verifyReceipt with automatic Sandbox (status 21007) fallback.
+    StoreKit 2 builds send a signed transaction (JWS) instead of a receipt; it is verified locally.
     """
+    if receipt_data.count('.') == 2:
+        return verify_apple_transaction(product_id, receipt_data)
+
     if product_id not in PLAY_ONE_TIME_PRODUCTS and product_id not in PLAY_SUBSCRIPTIONS:
         raise BillingVerificationError(f"Noma'lum mahsulot ID: {product_id}")
 

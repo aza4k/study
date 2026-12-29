@@ -778,3 +778,120 @@ class StuDyAPIEconomyAndFeaturesTests(TestCase):
         s1_msgs = self.client.get(f"{reverse('api_chatbot')}?session_id={s1_id}", **self.headers)
         self.assertEqual(s1_msgs.status_code, 200)
         self.assertEqual(len(s1_msgs.data), 2)
+
+
+class AppleStoreKit2Tests(TestCase):
+    """Purchases signed by a throwaway certificate chain shaped like Apple's."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.root_der, cls.chain, cls.key = cls.make_chain()
+
+    @staticmethod
+    def make_chain():
+        import base64
+        from datetime import datetime, timedelta, timezone as tz
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        def cert(name, key, issuer_name, issuer_key, ca, marker=None):
+            subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, name)])
+            issuer = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, issuer_name)])
+            now = datetime.now(tz.utc)
+            builder = (
+                x509.CertificateBuilder().subject_name(subject).issuer_name(issuer)
+                .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30))
+                .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+                .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+                .add_extension(
+                    x509.AuthorityKeyIdentifier.from_issuer_public_key(issuer_key.public_key()), critical=False)
+                .add_extension(x509.KeyUsage(
+                    digital_signature=not ca, content_commitment=False, key_encipherment=False,
+                    data_encipherment=False, key_agreement=False, key_cert_sign=ca, crl_sign=ca,
+                    encipher_only=False, decipher_only=False), critical=True)
+            )
+            if marker:
+                builder = builder.add_extension(
+                    x509.UnrecognizedExtension(x509.ObjectIdentifier(marker), b'\x05\x00'), critical=False)
+            return builder.sign(issuer_key, hashes.SHA256()).public_bytes(serialization.Encoding.DER)
+
+        root_key, mid_key, leaf_key = (ec.generate_private_key(ec.SECP256R1()) for _ in range(3))
+        root = cert('Root', root_key, 'Root', root_key, True)
+        mid = cert('Mid', mid_key, 'Root', root_key, True, '1.2.840.113635.100.6.2.1')
+        leaf = cert('Leaf', leaf_key, 'Mid', mid_key, False, '1.2.840.113635.100.6.11.1')
+        return root, [base64.b64encode(c).decode() for c in (leaf, mid, root)], leaf_key
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='iosbuyer', password='StrongPassword123!')
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.headers = {'HTTP_X_APP_SIGNATURE': 'StuDyAppKeySignature2026!'}
+        patcher = patch('core.billing._apple_root_certificates', return_value=[self.root_der])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def sign(self, **overrides):
+        import time
+        import jwt
+        now = int(time.time() * 1000)
+        payload = {
+            'transactionId': '2000001', 'originalTransactionId': '2000001', 'bundleId': 'com.fundev.uz',
+            'productId': 'energy_50', 'purchaseDate': now, 'signedDate': now, 'environment': 'Sandbox',
+            **overrides,
+        }
+        return jwt.encode(payload, self.key, algorithm='ES256', headers={'x5c': self.chain})
+
+    def buy(self, product_id, signed):
+        return self.client.post(
+            reverse('api_verify_apple_purchase'),
+            {'product_id': product_id, 'receipt_data': signed, 'transaction_id': 'ignored'},
+            format='json', **self.headers,
+        )
+
+    def in_ms(self, days):
+        import time
+        return int((time.time() + days * 86400) * 1000)
+
+    def test_energy_pack_is_credited_once(self):
+        before = self.user.energy
+        signed = self.sign()
+        self.assertEqual(self.buy('energy_50', signed).status_code, 200)
+        self.assertTrue(self.buy('energy_50', signed).data['already_processed'])
+        self.user.refresh_from_db()
+        self.assertEqual(float(self.user.energy) - float(before), 50.0)
+
+    def test_subscription_activates_in_sandbox_and_production(self):
+        for number, environment in enumerate(('Sandbox', 'Production')):
+            res = self.buy('studyai_ultra_annual', self.sign(
+                productId='studyai_ultra_annual', environment=environment,
+                transactionId=f'300000{number}', expiresDate=self.in_ms(365)))
+            self.assertEqual(res.status_code, 200, res.data)
+            self.assertEqual(res.data['subscription_type'], 'ultra')
+
+    def test_bad_transactions_are_rejected(self):
+        sub = 'studyai_pro_monthly'
+        cases = {
+            'expired': (sub, self.sign(productId=sub, expiresDate=self.in_ms(-1))),
+            'no expiry': (sub, self.sign(productId=sub)),
+            'refunded': ('energy_50', self.sign(revocationDate=self.in_ms(-1))),
+            'other app': ('energy_50', self.sign(bundleId='com.other.app')),
+            'other product': ('energy_500', self.sign()),
+            'upgraded': (sub, self.sign(productId=sub, expiresDate=self.in_ms(9), isUpgraded=True)),
+            'xcode': ('energy_50', self.sign(environment='Xcode')),
+            'garbage': ('energy_50', 'a.b.c'),
+        }
+        for name, (product_id, signed) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.buy(product_id, signed).status_code, 400)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.subscription_type, 'free')
+
+    def test_chain_not_from_apple_is_rejected(self):
+        from pathlib import Path
+        from core import billing
+        real_root = Path(billing.APPLE_ROOT_CERT_PATH).read_bytes()
+        with patch('core.billing._apple_root_certificates', return_value=[real_root]):
+            self.assertEqual(self.buy('energy_50', self.sign()).status_code, 400)
