@@ -92,6 +92,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'core.middleware.UserLanguageMiddleware',
     'core.middleware.StreakMiddleware',
+    'core.middleware.PaymeSubscriptionMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -229,6 +230,21 @@ EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'noreply@study-ai.uz')
+
+# Payme Business (Subscribe API). PAYME_LIVE=True opens payments to all customers; until then only
+# staff can pay. Unless PAYME_API_URL points to Payme's test server, staff payments are real too.
+PAYME_MERCHANT_ID = os.getenv('PAYME_MERCHANT_ID', '').strip()
+PAYME_KEY = os.getenv('PAYME_KEY', '').strip()
+PAYME_LIVE = os.getenv('PAYME_LIVE', 'False').lower() in ('true', '1', 'yes')
+PAYME_API_URL = os.getenv('PAYME_API_URL', 'https://checkout.paycom.uz/api').strip()
+PAYME_ACCOUNT_FIELD = os.getenv('PAYME_ACCOUNT_FIELD', 'order_id').strip()
+PAYME_SITE_URL = os.getenv('PAYME_SITE_URL', 'https://study-ai.uz').rstrip('/')
+# Fixed price in so'm for staff accounts while payments are being tried out; 0 = normal prices
+PAYME_STAFF_PRICE = int(os.getenv('PAYME_STAFF_PRICE') or 0)
+# Fiscal receipt data (IKPU/MXIK and package code); sent to Payme only when both codes are set.
+PAYME_FISCAL_CODE = os.getenv('PAYME_FISCAL_CODE', '').strip()
+PAYME_FISCAL_PACKAGE_CODE = os.getenv('PAYME_FISCAL_PACKAGE_CODE', '').strip()
+PAYME_FISCAL_VAT = int(os.getenv('PAYME_FISCAL_VAT') or 0)
 
 # ============================================================================
 # CELERY CONFIGURATION (Optional - only for VPS deployments with Redis)

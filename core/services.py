@@ -8,6 +8,8 @@ from pathlib import Path
 from decimal import Decimal
 from django.conf import settings
 from django.db import transaction
+from django.db.models import DecimalField, F
+from django.db.models.functions import Greatest
 from django.core.cache import cache
 from .models import Course, Module, Lesson, Quiz, UserCourse
 from .ai_schemas import CourseOutline, LessonContent, PracticeEvaluation
@@ -23,6 +25,16 @@ except ImportError:
 # CENTRALIZED ENERGY ECONOMY & TIER CONFIGURATION
 # Balanced for high user retention + healthy profit margins on Gemini Flash-Lite
 # ==============================================================================
+def adjust_energy(user, delta):
+    """
+    Changes the balance in the database rather than from the in-memory value: around slow AI calls
+    that value is stale, and writing it back would erase energy bought in the meantime.
+    """
+    type(user).objects.filter(pk=user.pk).update(
+        energy=Greatest(F('energy') + Decimal(str(delta)), Decimal('0'), output_field=DecimalField()))
+    user.refresh_from_db(fields=['energy'])
+
+
 ECONOMY_CONFIG = {
     'welcome_energy': Decimal('30.00'),
     'chat_cost': Decimal('1.00'),
@@ -731,7 +743,6 @@ Ensure lesson titles flow naturally from fundamentals to practical mastery.
 
     except Exception as e:
         if user:
-            user.energy = Decimal(str(user.energy)) + cost
-            user.save(update_fields=['energy'])
+            adjust_energy(user, cost)
         print(f"Error generating course: {e}")
         raise e

@@ -1,7 +1,9 @@
 import json
 import random
 import re
+import secrets
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib import messages
@@ -14,7 +16,9 @@ from django.db import transaction
 from django.db.models import Count, F, Sum, Value
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -30,6 +34,7 @@ from core.api.views import (
     _sync_session_title,
 )
 from .certificate import generate_certificate
+from . import payme
 from .forms import CustomAuthenticationForm, CustomUserCreationForm
 from .i18n_web import WEB_STRINGS, resolve_web_language
 from .models import (
@@ -41,6 +46,7 @@ from .models import (
     CustomUser,
     DailyActivity,
     Lesson,
+    PaymeOrder,
     Quiz,
     UserCourse,
     UserProgress,
@@ -49,6 +55,7 @@ from .models import (
 from .services import (
     ECONOMY_CONFIG,
     _schedule_single_lesson_prewarm,
+    adjust_energy,
     ask_lesson_tutor,
     chatbot_response,
     chatbot_response_stream,
@@ -106,7 +113,118 @@ class StoreWebView(LoginRequiredMixin, TemplateView):
         context['available_xp'] = available_xp
         context['xp_redeem_cost'] = ECONOMY_CONFIG['xp_redeem_cost']
         context['xp_redeem_reward'] = int(ECONOMY_CONFIG['xp_redeem_reward'])
+        context['payme_available'] = payme.available_for(user)
+        context['payme_staff_note'] = not settings.PAYME_LIVE and ('pay_test' if payme.is_sandbox() else 'pay_staff')
+        context['payme_products'] = {
+            pid: {'price': payme.price_for(user, pid), 'block': payme.purchase_block(user, pid)}
+            for pid in payme.PRODUCTS
+        }
         return context
+
+
+def _over_limit(name, user, limit) -> bool:
+    key = f'{name}_{user.pk}'
+    cache.add(key, 0, 3600)
+    return cache.incr(key) > limit
+
+
+@login_required
+@require_POST
+def payme_create_web(request):
+    """Creates an order for a product id and returns its checkout page. Prices never come from the browser."""
+    t = WEB_STRINGS[resolve_web_language(request)]
+    if not payme.available_for(request.user):
+        return JsonResponse({'error': t['pay_unavailable']}, status=503)
+    product_id = request.POST.get('product_id', '')
+    if product_id not in payme.PRODUCTS:
+        return JsonResponse({'error': t['pay_error']}, status=400)
+    block = payme.purchase_block(request.user, product_id)
+    if block:
+        return JsonResponse({'error': t[f'pay_block_{block}']}, status=409)
+    if _over_limit('payme_create', request.user, 30):
+        return JsonResponse({'error': t['pay_too_many']}, status=429)
+    order = payme.get_or_create_order(request.user, product_id)
+    # Always the HTTPS domain: card details must not be typed on the legacy plain-HTTP port
+    return JsonResponse({'url': settings.PAYME_SITE_URL + reverse('payme_checkout', args=[order.pk])})
+
+
+@login_required
+@never_cache
+def payme_checkout_web(request, order_id):
+    """
+    Card page. Deliberately not based on base.html: that loads scripts from several CDNs, while a page
+    where a card is typed may run only our own code and talk only to Payme (enforced by the CSP below).
+    """
+    if not request.is_secure() and not settings.DEBUG:
+        return redirect(settings.PAYME_SITE_URL + request.path)
+    order = get_object_or_404(PaymeOrder, pk=order_id, user=request.user)
+    lang = resolve_web_language(request)
+    t = WEB_STRINGS[lang]
+    product = payme.PRODUCTS.get(order.product_id, {})
+    payable = payme.is_payable(order) and payme.available_for(request.user)
+    block = payable and payme.purchase_block(request.user, order.product_id)
+    state = order.status
+    if state == PaymeOrder.PENDING and (block or not payable):
+        state = 'closed'
+    nonce = secrets.token_urlsafe(16)
+    response = render(request, 'payme_checkout.html', {
+        'order': order, 'state': state, 'nonce': nonce, 'title': product.get('title', ''),
+        'amount': f'{order.amount // 100:,}'.replace(',', ' '),
+        'closed_reason': t[f'pay_block_{block}'] if block else t['pay_closed'],
+        'staff_note': not settings.PAYME_LIVE and t['pay_test' if payme.is_sandbox() else 'pay_staff'],
+        'config': {
+            'api': settings.PAYME_API_URL, 'merchant': settings.PAYME_MERCHANT_ID, 'state': state, 'lang': lang,
+            'csrf': get_token(request), 'payUrl': reverse('payme_pay', args=[order.pk]),
+            'statusUrl': reverse('payme_status', args=[order.pk]),
+            't': {k: t[k] for k in (
+                'pay_error', 'pay_wait', 'pay_pending', 'pay_ok', 'pay_cancelled', 'pay_bad_card', 'pay_bad_expiry',
+                'pay_bad_code', 'pay_sms_sent', 'pay_network', 'pay_resend', 'pay_declined')},
+        },
+    })
+    api = urlsplit(settings.PAYME_API_URL)
+    response['Content-Security-Policy'] = (
+        f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; img-src 'self'; "
+        f"connect-src 'self' {api.scheme}://{api.netloc}; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+    response['Referrer-Policy'] = 'same-origin'
+    return response
+
+
+@login_required
+@require_POST
+def payme_pay_web(request, order_id):
+    """Charges a card token that the browser received from Payme after the SMS code."""
+    t = WEB_STRINGS[resolve_web_language(request)]
+    order = get_object_or_404(PaymeOrder, pk=order_id, user=request.user)
+    if not request.is_secure() and not settings.DEBUG:
+        return JsonResponse({'error': t['pay_error']}, status=403)
+    if not payme.available_for(request.user):
+        return JsonResponse({'error': t['pay_unavailable']}, status=503)
+    token = request.POST.get('token', '')
+    if not 1 <= len(token) <= 4096 or not token.isascii():
+        return JsonResponse({'error': t['pay_error']}, status=400)
+    if order.status == PaymeOrder.PENDING:
+        block = order.product_id in payme.PRODUCTS and payme.purchase_block(request.user, order.product_id)
+        if block or not payme.is_payable(order):
+            return JsonResponse({'error': t[f'pay_block_{block}'] if block else t['pay_closed']}, status=409)
+        if _over_limit('payme_pay', request.user, 10):  # also stops testing of stolen cards
+            return JsonResponse({'error': t['pay_too_many']}, status=429)
+    order, reason = payme.pay(order.pk, token)
+    data = {'status': order.status}
+    if order.status == PaymeOrder.PENDING:
+        data['error'] = f"{t['pay_declined']} {reason}".strip()
+    return JsonResponse(data)
+
+
+@login_required
+@never_cache
+def payme_status_web(request, order_id):
+    order = get_object_or_404(PaymeOrder, pk=order_id, user=request.user)
+    if order.status == PaymeOrder.PROCESSING and cache.add(f'payme_sync_{order.pk}', 1, 3):
+        try:
+            order = payme.sync(order)
+        except payme.PaymeUnavailable:
+            pass  # still unknown; the page keeps asking and payme_reconcile finishes the job
+    return JsonResponse({'status': order.status})
 
 
 class RegisterView(View):
@@ -826,8 +944,7 @@ def evaluate_practice_web(request, lesson_id):
         result = evaluate_practice_submission(lesson, submission, user.preferred_language)
     except Exception as e:
         if cost > 0:
-            user.energy = Decimal(str(user.energy)) + cost
-            user.save(update_fields=['energy'])
+            adjust_energy(user, cost)
         return JsonResponse({'error': f'Tekshirishda xatolik: {e}'}, status=500)
 
     xp_gained = 0
@@ -873,8 +990,7 @@ def lesson_chatbot(request, lesson_id):
     try:
         reply = ask_lesson_tutor(lesson, question, lesson.module.course.language, tier=sub)
         if cost > 0:
-            user.energy = Decimal(str(user.energy)) - cost
-            user.save(update_fields=['energy'])
+            adjust_energy(user, -cost)
         return JsonResponse({'reply': reply, 'current_energy': float(user.energy)})
     except Exception as e:
         return JsonResponse({'error': f'AI xatoligi: {e}'}, status=500)

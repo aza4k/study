@@ -67,3 +67,17 @@ class AppSignatureMiddleware:
 
         response = self.get_response(request)
         return response
+
+
+class PaymeSubscriptionMiddleware:
+    """Ends a Payme-paid subscription on time: the web pages never run the Google Play sync."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = request.user
+        if user.is_authenticated and (user.play_purchase_token or '').startswith('payme:'):
+            from .billing import sync_user_subscription_status
+            sync_user_subscription_status(user)
+        return self.get_response(request)

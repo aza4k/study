@@ -3,6 +3,7 @@ from django.contrib.auth.admin import UserAdmin
 from .models import (
     CustomUser, Course, Module, Lesson, Quiz, UserProgress,
     UserCourse, ChatSession, ChatMessage, DailyActivity, CourseReport, BlockedAuthor,
+    PaymeOrder,
 )
 
 @admin.register(CustomUser)
@@ -84,3 +85,28 @@ class BlockedAuthorAdmin(admin.ModelAdmin):
 class ChatSessionAdmin(admin.ModelAdmin):
     list_display = ['title', 'user', 'created_course', 'updated_at']
     search_fields = ['title', 'user__username']
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """Payment records are evidence: they change only through the payment flow."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PaymeOrder)
+class PaymeOrderAdmin(ReadOnlyAdmin):
+    list_display = ['id', 'user', 'product_id', 'amount_uzs', 'status', 'is_test', 'created_at', 'paid_at', 'receipt_id']
+    list_filter = ['status', 'is_test', 'product_id', 'created_at']
+    search_fields = ['=id', 'user__username', 'receipt_id']
+    list_select_related = ['user']
+
+    @admin.display(description="Amount (so'm)", ordering='amount')
+    def amount_uzs(self, obj):
+        return f'{obj.amount / 100:,.0f}'.replace(',', ' ')

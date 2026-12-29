@@ -267,6 +267,32 @@ class PlayPurchase(models.Model):
         return f"{self.user.username} - {self.product_id} ({self.purchase_type})"
 
 
+class PaymeOrder(models.Model):
+    """What a web customer is buying through Payme. Price is fixed at creation, in tiyin."""
+    PENDING, PROCESSING, PAID = 'pending', 'processing', 'paid'
+    CANCELLED, REFUNDED = 'cancelled', 'refunded'
+    STATUSES = ((PENDING, 'Pending'), (PROCESSING, 'Processing'), (PAID, 'Paid'),
+                (CANCELLED, 'Cancelled'), (REFUNDED, 'Refunded'))
+
+    # Financial records must outlive a deleted account.
+    user = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, related_name='payme_orders')
+    product_id = models.CharField(max_length=40)
+    amount = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=10, choices=STATUSES, default=PENDING)
+    is_test = models.BooleanField(default=False)
+    energy_granted = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    receipt_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
+    processing_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"#{self.pk} {self.product_id} ({self.status})"
+
+
 class PasswordResetCode(models.Model):
     """Short-lived 6-digit OTP codes for email-based password recovery."""
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='password_reset_codes')

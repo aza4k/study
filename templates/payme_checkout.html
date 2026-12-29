@@ -1,0 +1,198 @@
+{% load static %}<!DOCTYPE html>
+<html lang="{{ active_lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ t.pay_title }} — StudyAi</title>
+<link rel="icon" type="image/png" href="{% static 'images/studyai_logo.png' %}">
+<style nonce="{{ nonce }}">
+:root { --ink:#111827; --bg:#FFFBEB; --card:#fff; --sub:#4B5563; --soft:#F3F4F6; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0F172A; --card:#1E293B; --sub:#CBD5E1; --soft:#0F172A; --text:#F8FAFC; } }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; display:grid; place-items:center; padding:16px; background:var(--bg); color:var(--text,var(--ink)); font:600 15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+main { width:100%; max-width:420px; background:var(--card); border:3px solid var(--ink); border-radius:22px; box-shadow:6px 6px 0 var(--ink); padding:24px; }
+header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:900; font-size:18px; }
+.brand img { width:38px; height:38px; border-radius:11px; border:2px solid var(--ink); }
+.payme { background:#fff; border-radius:9px; padding:5px 8px; display:flex; }
+.title { color:var(--sub); font-size:14px; }
+.amount { font-size:32px; font-weight:900; margin:2px 0 16px; }
+label { display:block; font-size:13px; color:var(--sub); margin-bottom:12px; }
+input { display:block; width:100%; margin-top:5px; padding:13px 14px; font:700 18px/1.2 ui-monospace,Menlo,Consolas,monospace; border:2px solid var(--ink); border-radius:13px; background:var(--soft); color:inherit; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline:3px solid #38BDF8; outline-offset:2px; }
+button { width:100%; padding:14px; font-family:inherit; font-size:15px; font-weight:900; line-height:1.2; border:2px solid var(--ink); border-radius:13px; background:#34D399; color:#111827; box-shadow:3px 3px 0 var(--ink); cursor:pointer; }
+button:disabled { opacity:.55; cursor:default; }
+.links { display:flex; justify-content:space-between; gap:12px; margin-top:14px; }
+button.link { width:auto; padding:4px 0; border:0; box-shadow:none; background:none; color:inherit; font-weight:700; font-size:13px; text-decoration:underline; }
+.msg { min-height:22px; margin:0 0 12px; font-size:14px; }
+.msg.error { color:#DC2626; }
+@media (prefers-color-scheme: dark) { .msg.error { color:#FCA5A5; } }
+.note { background:#F43F5E; color:#fff; border-radius:12px; padding:9px 12px; font-size:13px; margin-bottom:16px; }
+.result { font-size:17px; font-weight:800; margin:6px 0 18px; }
+footer { margin-top:18px; font-size:12.5px; color:var(--sub); }
+a { color:inherit; }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <span class="brand"><img src="{% static 'images/studyai_logo.png' %}" alt="">StudyAi</span>
+        <span class="payme"><img src="{% static 'images/payme_logo.svg' %}" alt="Payme" width="75" height="26"></span>
+    </header>
+    <div class="title">{{ title }} · {{ t.pay_order }} №{{ order.pk }}</div>
+    <div class="amount">{{ amount }} {{ t.pay_sum }}</div>
+    {% if staff_note and state == 'pending' %}<div class="note">{{ staff_note }}</div>{% endif %}
+
+    <p class="result" id="result" role="status"{% if state == 'pending' %} hidden{% endif %}>{% if state == 'paid' %}{{ t.pay_ok }}{% elif state == 'refunded' %}{{ t.pay_refunded }}{% elif state == 'cancelled' %}{{ t.pay_cancelled }}{% elif state == 'processing' %}{{ t.pay_wait }}{% elif state == 'closed' %}{{ closed_reason }}{% endif %}</p>
+
+    {% if state == 'pending' %}
+    <div id="pay-box">
+        <p class="msg" id="msg" role="alert"></p>
+        <form id="card-form" autocomplete="on">
+            <label>{{ t.pay_card }}<input id="card" inputmode="numeric" autocomplete="cc-number" maxlength="19" placeholder="0000 0000 0000 0000" required></label>
+            <label>{{ t.pay_expiry }}<input id="expiry" inputmode="numeric" autocomplete="cc-exp" maxlength="5" placeholder="00/00" required></label>
+            <button type="submit">{{ t.pay_get_code }}</button>
+        </form>
+        <form id="code-form" hidden>
+            <label>{{ t.pay_code }}<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>
+            <button type="submit">{{ t.pay_confirm }} · {{ amount }} {{ t.pay_sum }}</button>
+            <div class="links">
+                <button type="button" class="link" id="resend">{{ t.pay_resend }}</button>
+                <button type="button" class="link" id="change">{{ t.pay_change_card }}</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <footer>
+        {% if state == 'pending' %}<p>🔒 {{ t.pay_safe }} <a href="https://cdn.payme.uz/terms/main.html?target=_blank" target="_blank" rel="noopener noreferrer">{{ t.pay_offer }}</a>. {{ t.pay_note }}</p>{% endif %}
+        <a href="{% url 'store_web' %}">← {{ t.pay_back }}</a>
+    </footer>
+</main>
+{{ config|json_script:"config" }}
+<script nonce="{{ nonce }}">
+(() => {
+    const cfg = JSON.parse(document.getElementById('config').textContent), t = cfg.t;
+    const $ = id => document.getElementById(id);
+    let token = null, timer = null;
+
+    function say(text, isError) { $('msg').textContent = text || ''; $('msg').className = isError ? 'msg error' : 'msg'; }
+    function busy(on) { document.querySelectorAll('#pay-box form button[type=submit], #change').forEach(b => { b.disabled = on; }); }
+    function finish(text) { const box = $('pay-box'); if (box) box.hidden = true; $('result').hidden = false; $('result').textContent = text; }
+
+    // Goes from the browser straight to Payme; our server never sees the card
+    async function payme(method, params) {
+        let data;
+        try {
+            const res = await fetch(cfg.api, {
+                method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
+                headers: { 'Content-Type': 'application/json', 'X-Auth': cfg.merchant },
+                body: JSON.stringify({ id: Date.now(), method, params })
+            });
+            data = await res.json();
+        } catch (e) { throw new Error(t.pay_network); }
+        if (data.error) {
+            const m = data.error.message, text = m && typeof m === 'object' ? (m[cfg.lang] || m.uz || m.ru) : m;
+            const err = new Error(text || t.pay_error);
+            err.field = data.error.data;
+            throw err;
+        }
+        return data.result;
+    }
+
+    async function sendCode() {
+        const sms = await payme('cards.get_verify_code', { token });
+        say(`${t.pay_sms_sent} ${sms.phone || ''}`);
+        let left = Math.ceil((sms.wait || 60000) / 1000);
+        clearInterval(timer);
+        const tick = () => {
+            $('resend').disabled = left > 0;
+            $('resend').textContent = left > 0 ? `${t.pay_resend} (${left})` : t.pay_resend;
+            if (left-- <= 0) clearInterval(timer);
+        };
+        tick(); timer = setInterval(tick, 1000);
+    }
+
+    async function watch() {
+        finish(t.pay_wait);
+        for (let i = 0; i < 40; i++) {
+            await new Promise(r => setTimeout(r, 3000));
+            try {
+                const res = await fetch(cfg.statusUrl, { credentials: 'same-origin' });
+                const status = res.ok ? (await res.json()).status : 'processing';
+                if (status === 'pending') { location.reload(); return; }
+                if (status !== 'processing') { show(status); return; }
+            } catch (e) { /* offline for a moment: keep asking */ }
+        }
+        finish(t.pay_pending);
+    }
+    function show(status) {
+        if (status === 'paid') finish(t.pay_ok);
+        else if (status === 'processing') watch();
+        else finish(t.pay_cancelled);
+    }
+
+    if (cfg.state === 'processing') { watch(); return; }
+    if (cfg.state !== 'pending') return;
+
+    $('card').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 '); });
+    $('expiry').addEventListener('input', e => {
+        const d = e.target.value.replace(/\D/g, '').slice(0, 4);
+        e.target.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+    });
+    $('code').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
+
+    $('card-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const number = $('card').value.replace(/\D/g, ''), expire = $('expiry').value.replace(/\D/g, '');
+        if (number.length !== 16) return say(t.pay_bad_card, true);
+        if (!/^(0[1-9]|1[0-2])\d\d$/.test(expire)) return say(t.pay_bad_expiry, true);
+        busy(true); say('');
+        try {
+            token = (await payme('cards.create', { card: { number, expire }, save: false })).card.token;
+            await sendCode();
+            $('card').value = ''; $('expiry').value = '';
+            $('card-form').hidden = true; $('code-form').hidden = false; $('code').value = ''; $('code').focus();
+        } catch (err) {
+            say(err.field === 'number' ? t.pay_bad_card : err.field === 'expire' ? t.pay_bad_expiry : err.message, true);
+        }
+        busy(false);
+    });
+
+    $('resend').addEventListener('click', async () => {
+        $('resend').disabled = true;
+        try { await sendCode(); } catch (err) { say(err.message, true); $('resend').disabled = false; }
+    });
+    $('change').addEventListener('click', () => {
+        token = null; clearInterval(timer); say('');
+        $('code-form').hidden = true; $('card-form').hidden = false; $('card').focus();
+    });
+
+    $('code-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        busy(true); say('');
+        try {
+            const card = (await payme('cards.verify', { token, code: $('code').value })).card;
+            if (!card.verify) throw new Error(t.pay_bad_code);
+            token = card.token;
+        } catch (err) { say(err.message, true); busy(false); return; }
+        try {
+            const res = await fetch(cfg.payUrl, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'X-CSRFToken': cfg.csrf }, body: new URLSearchParams({ token })
+            });
+            const data = await res.json();
+            if (data.status && data.status !== 'pending') { show(data.status); return; }
+            // The one-time token is used up either way: start again from the card
+            token = null; clearInterval(timer);
+            $('code-form').hidden = true; $('card-form').hidden = false;
+            say(data.error || t.pay_error, true);
+        } catch (err) { watch(); return; }  // the answer was lost, not necessarily the payment
+        busy(false);
+    });
+})();
+</script>
+</body>
+</html>

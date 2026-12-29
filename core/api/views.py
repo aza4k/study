@@ -36,6 +36,7 @@ from core.api.serializers import (
 )
 from core.services import (
     ECONOMY_CONFIG,
+    adjust_energy,
     chatbot_response,
     chatbot_response_stream,
     generate_course_from_ai,
@@ -486,8 +487,7 @@ class EvaluatePracticeView(views.APIView):
             result = evaluate_practice_submission(lesson, submission, user.preferred_language)
         except Exception as e:
             if cost > 0:
-                user.energy = Decimal(str(user.energy)) + cost
-                user.save(update_fields=['energy'])
+                adjust_energy(user, cost)
             return Response({'error': f'Evaluation failed: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         xp_gained = 0
@@ -554,8 +554,7 @@ class LessonAskAIView(views.APIView):
             })
         except Exception as e:
             if cost > 0:
-                user.energy = Decimal(str(user.energy)) + cost
-                user.save(update_fields=['energy'])
+                adjust_energy(user, cost)
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -698,8 +697,7 @@ class ChatbotView(views.APIView):
 
         ChatMessage.objects.create(user=user, session=session, message=bot_reply, topic=topic, is_user=False)
 
-        user.energy = Decimal(str(user.energy)) - chat_cost
-        user.save(update_fields=['energy'])
+        adjust_energy(user, -chat_cost)
         activity.chats_sent += 1
         activity.save(update_fields=['chats_sent'])
 
@@ -768,8 +766,7 @@ class ChatbotStreamView(views.APIView):
 
             if full_reply and full_reply not in ("Xatolik yuz berdi.", "AI service is unavailable."):
                 ChatMessage.objects.create(user=user, session=session, message=full_reply, topic=topic, is_user=False)
-                user.energy = Decimal(str(user.energy)) - chat_cost
-                user.save(update_fields=['energy'])
+                adjust_energy(user, -chat_cost)
                 activity.chats_sent += 1
                 activity.save(update_fields=['chats_sent'])
             yield f"data: {json.dumps({'done': True, 'session_id': session.id, 'session_title': session.title, 'topic_clear': topic_clear, 'topic': topic, 'current_energy': str(user.energy)})}\n\n"
@@ -1708,6 +1705,10 @@ class GooglePlayRTDNView(views.APIView):
 
         if not user:
             return Response({'status': 'user_not_found'}, status=status.HTTP_200_OK)
+
+        # The plan is now paid through Payme: a late notice about an old Play subscription must not end it
+        if (user.play_purchase_token or '').startswith('payme:') and user.subscription_type != 'free':
+            return Response({'status': 'ignored'})
 
         if subscription_id and user.last_play_product_id != subscription_id:
             user.last_play_product_id = subscription_id
